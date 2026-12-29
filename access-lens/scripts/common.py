@@ -60,11 +60,13 @@ TOKENS = [
 TOKENS = [(re.compile(p), s, l, a) for p, s, l, a in TOKENS]
 GENERIC = {r"\bsk-[A-Za-z0-9]{32,}"}          # prefixes many vendors share: trust the variable name over the pattern
 JWT = re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}")
-AUTH_VALUE = re.compile(r"(?i)\bbearer\s+\S+|https?://[^\s/?#@]+@")
+# An event such as "Password: changed" or "Bearer token revoked" names a secret without holding one.
+STATUS = r"(?:added|changed|created|deleted|disabled|enabled|expired|removed|reset|revoked|updated|used)\s*(?:$|[\"',;.)])"
+AUTH_VALUE = re.compile(rf"(?i)\bbearer\s+(?!tokens?\s+{STATUS})\S+|https?://[^\s/?#@]+@")
 SECRET_LABEL = (r"password|passwd|passphrase|api[ _-]?key|access[ _-]?key|secret|token|authorization|cookie|otp|"
                 r"(?:backup|recovery|verification|one[ _-]?time)[ _-]?codes?|パスワード|認証コード|バックアップコード")
 ASSIGNMENT = re.compile(
-    rf"(?i)(?:^|[\s\"?&#_-])(?:{SECRET_LABEL})\s*[:=：](?!=)\s*\S|[?&#](?:code|sig|signature|key|session)=[^\s&]+"
+    rf"(?i)(?:^|[\s\"?&#_-])(?:{SECRET_LABEL})\s*[:=：](?!=)(?!\s*{STATUS})\s*\S|[?&#](?:code|sig|signature|key|session)=[^\s&]+"
 )
 FREE_TEXT_SECRET = re.compile(
     rf"""(?im)(?:^|[\s"'_-])(?:{SECRET_LABEL})["']\s*[:=]\s*\S|^[ \t]*(?:{SECRET_LABEL})[ \t]*\r?\n\s*\S"""

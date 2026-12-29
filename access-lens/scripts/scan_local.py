@@ -96,6 +96,7 @@ OWN_APP = re.compile(r"(?i)((^|_)(jwt|nextauth|session|cookie|csrf|encryption|si
 PLACEHOLDER = re.compile(r"(?i)^(|true|false|null|none|\d+|x{3,}.*|\*+|\.{3,}|<.*>|\$\{?.*|\{(env|file):.*|op://.*|your[-_ ]?.*|change[-_]?me.*|example.*|dummy.*|test|todo|replace.*|placeholder.*|sk-\.\.\..*)$")
 
 items, notes, excluded, settings_read = [], [], [], set()
+linked = {"folders": [], "files": 0}            # links are not followed out of a project, so say what that left out
 
 
 def skip(p):
@@ -308,22 +309,31 @@ def mcp_package(cmd, args):
             return None, None
         rest = iter(args[1:])
         for arg in rest:
-            if arg in ("--rm", "-i", "-t", "-it", "--interactive", "--tty"):
+            if arg in ("--rm", "-i", "-t", "-it", "-d", "--interactive", "--tty", "--detach", "--init", "--privileged", "--read-only", "-q", "--quiet"):
                 continue
-            if arg in ("-e", "--env", "--env-file", "-v", "--volume", "--name", "--network"):
+            if arg in ("-e", "--env", "--env-file", "-v", "--volume", "--mount", "--name", "--network", "--net", "--pull", "-p", "--publish", "-u", "--user",
+                       "-w", "--workdir", "--entrypoint", "--platform", "--add-host", "-l", "--label", "-m", "--memory", "--cpus", "--gpus"):
                 next(rest, None)
                 continue
-            if arg.startswith(("--env=", "--volume=", "--name=", "--network=")):
+            if re.match(r"--[a-z][a-z-]*=", arg):                     # the value is attached, so the next argument is a new one
                 continue
             match = re.fullmatch(r"([a-z0-9][a-z0-9._-]*(?::\d+)?(?:/[a-z0-9][a-z0-9._-]*)*(?::[\w.-]+)?)(@sha256:[0-9a-fA-F]{64})?", arg)
             if match and not find_leaks(arg):
                 return match[1], bool(match[2])
             break
     elif cmd in ("npx", "bunx", "pnpx", "uvx", "pipx", "npm", "pnpm", "yarn"):
-        for arg in args:
-            if arg in ("-y", "--yes", "--no-install", "run", "exec", "dlx", "x", "--"):
+        rest = iter(args)
+        for arg in rest:
+            if arg in ("-y", "--yes", "-q", "--quiet", "--no-install", "run", "exec", "dlx", "x", "--"):
                 continue
-            match = re.fullmatch(r"((?:@[\w.-]+/)?[\w][\w.-]*)(?:(?:@|==)([\w.+-]+))?", arg)
+            if arg in ("--from", "--spec", "--package") or arg == "-p" and cmd in ("npx", "npm"):
+                arg = next(rest, "")
+            elif arg.startswith(("--from=", "--spec=", "--package=")):
+                arg = arg.split("=", 1)[1]
+            elif cmd == "uvx" and arg in ("--python", "-p", "--with"):
+                next(rest, None)
+                continue
+            match = re.fullmatch(r"((?:@[\w.-]+/)?[\w][\w.-]*)(?:\[[\w,-]+\])?(?:(?:@|==)([\w.+-]+))?", arg)
             if match and not find_leaks(arg):
                 return match[1], bool(match[2] and match[2][0].isdigit())
             break
@@ -506,7 +516,10 @@ def projects(roots):
     count = 0
     for root in roots:
         root = os.path.abspath(os.path.expanduser(root))
-        if not os.path.isdir(root) or os.path.islink(root):
+        if os.path.islink(root):
+            linked["folders"].append(tilde(root))
+            continue
+        if not os.path.isdir(root):
             notes.append("Project folder not found: " + tilde(root))
             continue
         base, gitroots = root.count(os.sep), []
@@ -514,7 +527,9 @@ def projects(roots):
             if skip(dp):
                 dns[:] = []
                 continue
-            fns = [fn for fn in fns if os.path.join(dp, fn) not in excluded and not os.path.islink(os.path.join(dp, fn))]
+            fns = [fn for fn in fns if not skip(os.path.join(dp, fn))]
+            linked["files"] += len([fn for fn in fns if fn.startswith(".env") and os.path.islink(os.path.join(dp, fn))])
+            fns = [fn for fn in fns if not os.path.islink(os.path.join(dp, fn))]
             if ".git" in dns:
                 gitroots.append(dp)
                 git_remote(dp)
@@ -603,6 +618,10 @@ def main():
         projects(a.projects)
     if a.agent_logs:
         agent_logs()
+    if linked["folders"]:
+        notes.append("NOT SCANNED, the folder is a link: %s. Name the real folder instead" % ", ".join(linked["folders"]))
+    if linked["files"]:
+        notes.append("NOT READ: %d .env file(s) in projects that are links to other files" % linked["files"])
     if BLOCKED:
         gone = sorted(set(BLOCKED))
         notes.append("NOT READ, permission denied: %s%s. What they hold is unknown, not absent. An agent's sandbox can cause this" % (", ".join(gone[:6]), " and %d more" % (len(gone) - 6) if len(gone) > 6 else ""))
@@ -613,7 +632,7 @@ def main():
         k = json.dumps(it, sort_keys=True, default=str)
         if k not in uniq:
             uniq.add(k); out.append(it)
-    path = save_observation("local", dict(source="This computer", service="device", device=platform.node() or "this computer", method="local", complete=bool(a.projects),
+    path = save_observation("local", dict(source="This computer", service="device", device=platform.node() or "this computer", method="local", complete=bool(a.projects) and not linked["folders"],
                                           projects=[tilde(os.path.abspath(os.path.expanduser(p))) for p in a.projects], excluded=[tilde(e) for e in excluded], notes=notes, items=out))
     lines = ["Saved %s" % tilde(path)]
     allc = [i for i in out if i["kind"] == "credential"]
@@ -629,7 +648,7 @@ def main():
             n = CAT.services[c["service"]]["name"] if c["service"] else (c.get("guess") or "unknown")
             if n not in names:
                 names.append(n)
-        lines.append("  - %s: %s%s" % (pth, cs[0]["label"] if len(cs) == 1 else "%d keys" % len(cs), " (%s)" % ", ".join(names[:12]) + (" and more" if len(names) > 12 else "")))
+        lines.append("  - %s (%s)%s" % (pth, cs[0]["label"] if len(cs) == 1 else "%d keys" % len(cs), " " + ", ".join(names[:12]) + (" and more" if len(names) > 12 else "")))
     for k, t in (("mcp_server", "MCP servers"), ("auto_run", "auto-run hooks in projects"), ("code_runner", "extension sets"), ("browser_extensions", "browsers with all-site extensions")):
         n = [i for i in out if i["kind"] == k]
         if n:

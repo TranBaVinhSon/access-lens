@@ -9,7 +9,7 @@ report can add a command to it. It never deletes an account, never types a passw
   python3 fix.py list                everything that can be removed, with its id and how
   python3 fix.py plan ID             what would happen, what could break, how to undo it. Changes nothing.
   python3 fix.py run ID --yes        make the change, for the few fixes this script can make by itself
-  python3 fix.py done ID             record a removal you watched succeed on the provider's own page
+  python3 fix.py done ID             record a removal the user confirmed on the provider's own page
   python3 fix.py undo ID             put back what run changed, where that is possible
 
 ID is the id shown in the report (or by list). A word from the title works too if it matches exactly one fix.
@@ -257,6 +257,8 @@ def main():
         if not a.yes:
             print("\n".join(describe(kind, x, N)))
             sys.exit("\nNothing was changed. Show the user this plan; pass --yes only after they agree to it.")
+        if find_leaks("\n".join(describe(kind, x, N)), free_text=True):          # its result could not be shown afterwards
+            sys.exit("Refused: the name of this item looks like a secret. Nothing was changed. The user can do this on the provider's own page.")
         return run(m, kind, x)
     record(m, kind, x, title if kind == "fix" else describe(kind, x, N)[0][8:].rsplit("  [", 1)[0], "page")
     print("Recorded: %s. It is left off the map from now on; reading %s again confirms it for good." % (title, ", ".join(sources_of(m, kind, x)[:2]) or "the page"))

@@ -108,13 +108,13 @@ For a separate audit, set `ACCESS_LENS_OUT` to a fresh private directory under `
 | `collect_cli.py` | Checks GitHub, AWS, Google Cloud and npm using existing sign-ins. Add `--deep` for repository details or `--1password` for 1Password login metadata. |
 | `check_breaches.py`, `check_2fa.py`, `check_close.py` | Download public lists from Have I Been Pwned, 2FA Directory and JustDeleteMe on GitHub. Each host sees your request. The scripts match sites locally. |
 | `fetch_icons.py` | Uses browser icon caches by default. With `--online`, sites, redirects, linked icon hosts and DuckDuckGo can learn your network address and sites of interest. Add `--no-lookup` to skip DuckDuckGo. Skip the command for letters. |
-| `recheck.py` | Repeats saved local scans, including approved histories. Add `--cli` for the last account collection or `--online` for public lists. Scheduled icon refreshes use only local caches. |
+| `recheck.py` | Repeats saved local scans, including approved histories. Add `--cli` for the last account collection or `--online` for public lists. Scheduled icon refreshes use only local caches. If a public list can't be refreshed, the result says it is incomplete. |
 
 Opening a provider page also contacts that provider. The HTML report can open offline. Keep it, the JSON files, any copied excerpts and scheduled logs private. Deleting local files does not clear agent transcripts, provider records or backups.
 
 ## What the skill changes
 
-Scans write local results. The skill removes an app's access or an unused key only when your own message names the item. Your agent shows the plan first and waits for your yes, one item at a time.
+Scans write local results. The skill changes a key or a file only when your own message names the item. Your agent shows the plan first and waits for your yes, one item at a time.
 
 `access-lens/scripts/fix.py` is the only script that changes anything outside `~/.access-lens`. It can make a file private, turn off an AWS key, delete a GitHub deploy key, and delete a GitHub SSH key.
 

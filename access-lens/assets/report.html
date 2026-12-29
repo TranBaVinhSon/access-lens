@@ -251,7 +251,7 @@ const T={en:{
  all:"All",done:"Done",fixedOn:d=>"Marked done on "+d+". The next check confirms it.",
  effect:(n,a,b)=>"If "+n+" is hacked, "+a+" → "+b+" services at risk.",
  careful:"Something may still depend on the old key. Find out what uses it before you replace it.",showN:n=>"Show the "+n,
- openPage:"Open the page",copyCmd:"Copy the command",copyAsk:"Copy a request for your AI agent",letAgent:"Let your AI agent do it",fixIt:"Fix it",showThem:"Show them",copied:"Copied",
+ openPage:"Open the page",copyCmd:"Copy the command",copyAsk:"Copy a request for your AI agent",letAgent:"Let your AI agent do it",askAgent:"Ask your AI agent to explain it",fixIt:"Fix it",showThem:"Show them",copied:"Copied",
  askWalk:id=>"Use Access Lens to explain finding "+id+". Tell me what could break before any change.",
  tickNote:"Ticking Done only marks it here. The next check confirms it.",
  rmTitle:(a,b)=>"Remove "+a+"'s access to "+b,rmTitleLogin:(a,b)=>"Stop signing in to "+a+" with "+b,rmTitleKey:(a,b)=>"Delete "+a+" at "+b,
@@ -323,7 +323,7 @@ ja:{
  all:"すべて",done:"完了",fixedOn:d=>d+" に完了として記録。次回の確認で確定します。",
  effect:(n,a,b)=>n+" が乗っ取られた場合に危険なサービス：" +a+" → "+b+" 個",
  careful:"古いキーを使っているものが残っているかもしれません。交換する前に、何が使っているか確認してください。",showN:n=>n+" 件を表示",
- openPage:"ページを開く",copyCmd:"コマンドをコピー",copyAsk:"AIエージェントへの依頼文をコピー",letAgent:"AIエージェントに任せる",fixIt:"対応する",showThem:"一覧を表示",copied:"コピーしました",
+ openPage:"ページを開く",copyCmd:"コマンドをコピー",copyAsk:"AIエージェントへの依頼文をコピー",letAgent:"AIエージェントに任せる",askAgent:"AIエージェントに説明してもらう",fixIt:"対応する",showThem:"一覧を表示",copied:"コピーしました",
  askWalk:id=>"access-lens スキルで対応項目 "+id+" の内容と、変更による影響を教えてください。",
  tickNote:"「完了」はこの画面上の印です。次回の確認で確定します。",
  rmTitle:(a,b)=>a+" の "+b+" へのアクセスを解除",rmTitleLogin:(a,b)=>b+" での "+a+" へのサインインをやめる",rmTitleKey:(a,b)=>b+" で "+a+" を削除",
@@ -440,7 +440,7 @@ function removeDlg(o){const e=o.e||(o.f&&(o.f.edges||[]).map(i=>EID[i]).find(x=>
  const body=[A&&B?pairRow(login?B:A,login?A:B):null,means.length&&!login?[h("p",{class:"cap"},t("rmNow")),h("div",{class:"tags"},means.map(m=>h("span",{class:"tag"},cap(m))))]:null,
   h("p",{},login?t("rmEffectLogin",what,at):key?t("rmEffectKey"):t("rmEffect",what,at)),
   h("div",{class:"ways"},h("div",{class:"way"},h("h3",{},ic("open"),t("self")),h("ol",{},h("li",{},rm.exact?t("selfExact",what,at):t("selfList",what,at)),h("li",{},rm.press?t("press",rm.press):t("pressAny",what)),h("li",{},t("selfDone"))),h("a",{class:"btn pri",href:rm.url},t("openPage"),ic("open"))),
-   h("div",{class:"way"},h("h3",{},ic("spark"),t("letAgent")),h("p",{},t("agentDo")),cbtn("copy",t("copyReq"),t("reqRm",id)))),
+   h("div",{class:"way"},h("h3",{},ic("spark"),t("askAgent")),h("p",{},t("agentDo")),cbtn("copy",t("copyReq"),t("reqRm",id)))),
   h("p",{class:"fine"},t("whyNot",at)),h("div",{class:"btns",style:"margin-top:0"},doneBox(id,()=>render()))];
  openDlg(login?t("rmTitleLogin",what,at):key?t("rmTitleKey",what,at):t("rmTitle",what,at),f?tx(f,"say")||tx(f,"why"):null,body)}
 function actDlg(f){const a=f.act||{};

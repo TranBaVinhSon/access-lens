@@ -329,6 +329,76 @@ def main():
             check("a narrower browser scan excludes old sign-ins and login sites from the report and changes",
                   c == 0 and all(site in previous and site not in current + msg for site in ("omit.example", "former.example")))
 
+        # Ordinary trouble must not stop a scan, lose a finding or widen the scope.
+        with tempfile.TemporaryDirectory() as root:
+            h = Path(root).resolve()
+            private, history = h / ".access-lens", h / "History"
+            scoped = dict(ACCESS_LENS_HOME=str(h), ACCESS_LENS_OUT=str(private), HOME=str(h))
+            state = lambda name: json.loads((private / name).read_text(encoding="utf-8"))
+            put(h, ".vault-token", sec("hvs.", 28))
+            put(h, ".supabase/access-token", sec("sbp_", 40, "0123456789abcdef"))
+            put(h, ".npmrc", "//registry.npmjs.org/:_authToken=%s\n" % sec("npm_"), 0o644)
+            put(h, ".claude.json", json.dumps({"mcpServers": {str(n): {"command": x[0], "args": x[1:]} for n, x in enumerate((
+                ["uvx", "--from", "from-pkg", "tool"], ["npx", "-y", "--package=@demo/attached", "tool"], ["docker", "run", "--env-file=x.env", "demo/attached-env"],
+                ["docker", "run", "-p", "80:80", "--pull=always", "demo/ports"]))}}))
+            c, o = run("scan_local.py", **scoped)
+            check("a key file with 'token' in its name does not stop the scan", c == 0 and "~/.vault-token" in o and "~/.supabase/access-token" in o, o)
+            named = {i.get("package") for i in state("observed/local.json")["items"] if i["kind"] == "mcp_server"}
+            check("MCP packages are found behind the usual launcher options", named == {"from-pkg", "@demo/attached", "demo/attached-env", "demo/ports"}, named)
+
+            for what, fine in (("Backup codes\n" + sec("", 12), False), ("Password: changed", True), ("Bearer token revoked", True), ("Password: changed" + sec("", 8), False), ("Bearer " + sec("", 20), False)):
+                c, o = run("add_page.py", stdin=json.dumps(dict(service="github", page="security-log", items=[dict(kind="event", what=what)])), **scoped)
+                check("page import %s: %s" % ("accepts" if fine else "refuses", re.sub(r"T[A-Za-z0-9]{8,}|[A-Za-z0-9]{12,}", "...", what).replace("\n", " / ")[:24]), (c == 0) == fine, o)
+            (private / "observed/page-github-main-security-log.json").unlink()
+
+            with sqlite3.connect(str(history)) as con:
+                con.execute("CREATE TABLE urls (url TEXT, last_visit_time INTEGER, visit_count INTEGER)")
+                con.execute("INSERT INTO urls VALUES ('https://accounts.google.com/o/oauth2/auth?client_id=demo&redirect_uri=https://kept.example&scope=email',0,2)")
+            con.close()
+            run("scan_history.py", "--db", os.path.relpath(str(history)), **scoped)
+            saved = state("config.json")["runs"]["scan_history"]
+            check("a browser profile is remembered by its full path", os.path.isabs(saved["db"]) and os.path.samefile(saved["db"], str(history)), saved)
+            readable = history.read_bytes()
+            history.write_bytes(b"unreadable" * 200)
+            c, o = run("scan_history.py", "--db", str(history), **scoped)
+            run("build_map.py", **scoped)
+            check("unreadable browser history is an error and keeps earlier findings", c != 0 and "kept.example" in (private / "report.html").read_text(encoding="utf-8"), o)
+            history.write_bytes(readable)
+
+            here = state("map.json")["nodes"][0]["id"]
+            put(private, "breaches.json", json.dumps(dict(checked="2026-01-01", total=2, hits=[dict(node=n, title=t, date="2020-01-01", data=[]) for n, t in ((here, "StillHere"), ("left-out.example", "LeftOut"))])))
+            run("build_map.py", **scoped)
+            check("a breach of a service that left the map is not shown", [x["title"] for x in state("map.json")["breaches"]["hits"]] == ["StillHere"])
+
+            next((private / "history").glob("*.json")).rename(private / "history/2000-01-01.json")
+            put(h, ".zshrc", "export STRIPE_API_KEY=%s\n" % sec("sk_live_", 30))
+            c, o = run("recheck.py", "--online", https_proxy="http://127.0.0.1:9", **scoped)
+            check("a failed download does not swallow a new finding", c == 1 and "new thing(s) need a look" in o and "STRIPE_API_KEY" in o and "Incomplete: check_breaches.py" in o, o)
+            run("scan_local.py", "--exclude", str(h / "none"), **scoped)
+            run("build_map.py", **scoped)
+            check("a change of scope starts a new comparison", state("map.json")["changes"]["first"] is True)
+
+            put(h, "real/app/.env", "HIDDEN_API_KEY=" + sec() + "\n")
+            if posix:
+                (h / "alias").symlink_to(h / "real")
+                c, o = run("scan_local.py", "--projects", str(h / "alias/app"), "--exclude", str(h / "real/app/.env"), **scoped)
+                check("an excluded file stays out when the project is reached through a link", c == 0 and "HIDDEN_API_KEY" not in o, o)
+                c, o = run("scan_local.py", "--projects", str(h / "alias"), **scoped)
+                check("a project folder that is a link is reported as not scanned", "NOT SCANNED" in o and state("observed/local.json")["complete"] is False, o)
+
+                run("scan_local.py", **scoped); run("build_map.py", **scoped)
+                m = state("map.json")
+                f = [x for x in m["findings"] if (x.get("act") or {}).get("do") == "chmod"][0]
+                inside, outside = h / ".npmrc", put(bindir, "outside.txt", "x", 0o644)
+                mode = lambda x: oct(x.stat().st_mode)[-3:]
+                title, path = f["title"], f["act"]["path"]
+                f["act"]["path"] = str(outside); put(private, "map.json", json.dumps(m))
+                c, o = run("fix.py", "run", f["id"], "--yes", **scoped)
+                check("a file outside the home folder is never changed", c != 0 and "Refused" in o and mode(outside) == "644", o)
+                f["act"]["path"], f["title"] = path, "otp 123456 laptop"; put(private, "map.json", json.dumps(m))
+                c, o = run("fix.py", "run", f["id"], "--yes", **scoped)
+                check("no change is made when its result could not be shown", c != 0 and "Nothing was changed" in o and mode(inside) == "644", o)
+
         run("scan_local.py")
         c, o = run("build_map.py")
         check("an unchecked account is never called safe", c == 0 and "isn't known yet" in o and "nothing else on your map falls" not in o, o)
@@ -616,6 +686,12 @@ def main():
             c, o = run("recheck.py", "--cli", stubs=True)
             check("one command repeats the scans with the same options", c == 0 and "scan_local.py" in o and "collect_cli.py" in o and "FAILED" not in o and "Since 2000-01-01" in o
                   and "RESULT: 1 new thing(s) need a look" in o and "  - Newcomer can read" in o and "--logins" not in o, o)
+            run("collect_cli.py", "--only", "aws", stubs=True)
+            calls = len((bindir / "calls.log").read_text())
+            c, o = run("recheck.py", "--cli", stubs=True)
+            asked = (bindir / "calls.log").read_text()[calls:].split("\n")
+            check("a recheck asks only the one account tool that was approved", c == 0 and any(l.startswith("aws") for l in asked) and not any(l.startswith("gh") for l in asked), asked)
+            run("collect_cli.py", "--deep", stubs=True)
 
         # ---- any agent: a second home folder, with many of them in it
         want, was = agents_home(many), snapshot(many, many / ".access-lens")

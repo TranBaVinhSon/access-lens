@@ -235,6 +235,9 @@ def main():
                 e["visits"] += count
         except (OSError, sqlite3.Error) as x:
             failed.append("%s (%s)" % (name, "needs Full Disk Access" if kind == "safari" else type(x).__name__))
+    blind = [x for x in failed if " saved logins (" not in x]
+    if len(blind) == len(dbs):
+        sys.exit("No browser history could be read%s. What earlier scans found was kept." % (": " + ", ".join(blind) if blind else ""))
     per = {}
     for (prov, dest), e in found.items():
         sid = CAT.find(domain=dest)
@@ -266,8 +269,12 @@ def main():
         active.append("browser-history")
     if a.logins:
         active.append("browser-logins")
-    remember_run("scan_history", dict(db=a.db, logins=a.logins, exclude_site=sorted(left_out), active=active))
-    print("Read %d history database(s)%s. Chrome keeps about 90 days, so older visits and sign-ins will be missing." % (len(dbs) - len([x for x in failed if "saved" not in x]), "; could not read " + ", ".join(failed) if failed else ""))
+    options, cfg = dict(db=os.path.abspath(a.db) if a.db else None, logins=a.logins, exclude_site=sorted(left_out)), OUT / "config.json"
+    last = (json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {}).get("runs", {}).get("scan_history", {})
+    if failed and all(last.get(k) == v for k, v in options.items()):          # same sources, one unreadable today: keep what it held
+        active = sorted({*active, *last.get("active", [])})
+    remember_run("scan_history", dict(options, active=active))
+    print("Read %d history database(s)%s. Chrome keeps about 90 days, so older visits and sign-ins will be missing." % (len(dbs) - len(blind), "; could not read " + ", ".join(failed) if failed else ""))
 
 
 if __name__ == "__main__":

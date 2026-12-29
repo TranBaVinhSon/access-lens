@@ -62,6 +62,14 @@ def check(o):
                 method="mail" if mail else "page", complete=bool(o.get("complete")), notes=[clean(x, 300) for x in o.get("notes") or []], items=out)
 
 
+def strings(o):
+    """Every text value as it will be saved. JSON escaping can hide a pattern that spans two lines."""
+    if isinstance(o, str):
+        yield o
+    for x in list(o) + list(o.values()) if isinstance(o, dict) else o if isinstance(o, list) else ():
+        yield from strings(x)
+
+
 def done_pages():
     done = {}
     for f in OBSERVED.glob("*.json") if OBSERVED.exists() else []:
@@ -96,13 +104,14 @@ def main():
     if a.list:
         return listing()
     raw = open(a.file, encoding="utf-8").read() if a.file else sys.stdin.read()
-    leaks = find_leaks(raw, free_text=True)
-    if leaks:
-        sys.exit("REFUSED: the page data contains %s. Remove the value; only names, permissions and dates are needed." % ", ".join(sorted(set(leaks))))
     try:
-        o = check(json.loads(raw))
+        data = json.loads(raw)
     except ValueError as e:
         sys.exit("Not valid JSON: %s" % e)
+    leaks = [x for s in [raw, *strings(data)] for x in find_leaks(s, free_text=True)]
+    if leaks:
+        sys.exit("REFUSED: the page data contains %s. Remove the value; only names, permissions and dates are needed." % ", ".join(sorted(set(leaks))))
+    o = check(data)
     p = save_observation("page-%s-%s-%s" % (o["service"], o["account"] or "main", o["page"]), o)
     print("Saved %d items to %s" % (len(o["items"]), tilde(p)))
 

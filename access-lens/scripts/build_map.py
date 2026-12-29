@@ -973,6 +973,12 @@ def site_icons():
             if k in mine and isinstance(v, str) and len(v) < 45000 and re.match(r"^data:image/(png|x-icon|gif|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$", v) and not find_leaks(v)}
 
 
+def breaches():
+    """The saved breach matches, without those for services that are no longer on the map."""
+    b = load("breaches.json", None)
+    return b and dict(b, hits=[h for h in b.get("hits", []) if h.get("node") in nodes])
+
+
 def facts():
     """One plain sentence per connection, key and add-on, keyed so that two scans can be compared."""
     out = {}
@@ -1007,7 +1013,7 @@ def facts():
         if x["check"]:
             t = event_key(x)
             out[t] = dict(text=t, src=x["source"], event=True)
-    for b in (load("breaches.json", None) or {}).get("hits", []):
+    for b in (breaches() or {}).get("hits", []):
         t = "Breach listed for a service you use: %s (%s)" % (b.get("title"), b.get("date"))
         out[t] = dict(text=t, src="Have I Been Pwned")
     for a in autorun:
@@ -1130,7 +1136,7 @@ def main():
     recent = lambda x: not x.get("when") or (age(x["when"]) is not None and age(x["when"]) <= 90)
     checks = [dict(x, kind="event", new=changes["first"] or event_key(x) not in PREV) for x in activity if x["check"] and recent(x)] + [dict(when=TODAY.isoformat(), what=c["text"], source=c["source"], kind="new", new=True) for c in changes["added"]]
     checks.sort(key=lambda x: not x["new"])
-    data = dict(generated=now(), nodes=list(nodes.values()), edges=EL, ranking=ranking, findings=findings, coverage=coverage, gaps=g, dropped=sorted(set(dropped)), breaches=load("breaches.json", None),
+    data = dict(generated=now(), nodes=list(nodes.values()), edges=EL, ranking=ranking, findings=findings, coverage=coverage, gaps=g, dropped=sorted(set(dropped)), breaches=breaches(),
                 activity=activity[:200], checks=checks, changes=changes, watch=watchlist(), local=dict(tally), signin=rows, elsewhere=elsewhere, twofactor=bool(TWO), closing=bool(CLOSE), removed=removed,
                 stats=dict(services=len([n for n in nodes.values() if n["type"] in REAL]), buckets=buckets, verdicts=split, keys=len([n for n in nodes.values() if n["type"] == "key" and n.get("where")]),
                            apps=len({e["from"] for e in EL if e["kind"] in ("grant", "mail") and e["level"] != "identity" and nodes[e["from"]]["type"] in REAL}),
