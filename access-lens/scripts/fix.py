@@ -32,6 +32,7 @@ WRITES = {"aws_key_off": ["aws", "iam", "update-access-key", "--user-name", "{us
 SHAPE = {"user": r"^[\w+=,.@-]{1,64}$", "repo": r"^[\w.-]{1,100}/[\w.-]{1,100}$", "key": r"^[A-Za-z0-9]{1,40}$", "profile": r"^[\w.@:+-]{1,64}$"}
 QUIET = dict(os.environ, GH_NO_UPDATE_NOTIFIER="1", GH_PROMPT_DISABLED="1", GH_PAGER="", AWS_PAGER="")
 LOG = OUT / "fixes.json"
+INSIDE = os.path.join(os.path.realpath(HOME), "")         # the home folder can itself sit behind a link, as temporary folders do on macOS
 
 
 def call(table, name, **args):
@@ -157,7 +158,7 @@ def run(m, kind, x):
     if do == "chmod":
         path = os.path.expanduser(act["path"])
         real = os.path.realpath(path)
-        if not os.path.isabs(path) or os.path.islink(path) or not os.path.isfile(real) or not real.startswith(str(HOME) + os.sep):
+        if not os.path.isabs(path) or os.path.islink(path) or not os.path.isfile(real) or not real.startswith(INSIDE):
             sys.exit("Refused: %s is not a plain file in your home folder." % act["path"])
         old = stat.S_IMODE(os.stat(real).st_mode)
         os.chmod(real, 0o600)
@@ -207,7 +208,7 @@ def undo(word):
     u = hit[0].get("undo") or {}
     if u.get("do") == "chmod":
         real = os.path.realpath(os.path.expanduser(u["path"]))
-        if not os.path.isfile(real) or not real.startswith(str(HOME) + os.sep) or not isinstance(u.get("mode"), int):
+        if not os.path.isfile(real) or not real.startswith(INSIDE) or not isinstance(u.get("mode"), int):
             sys.exit("Refused: the file is not where it was.")
         os.chmod(real, u["mode"] & 0o777)
         print("Put back: %s has its old permissions again." % u["path"])
