@@ -22,7 +22,7 @@ missed = []
 
 def step(script, args, show=None, optional=False):
     r = subprocess.run([sys.executable, str(HERE / script)] + args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-    if r.returncode and optional:
+    if r.returncode and optional and "STOPPED:" not in r.stdout:
         missed.append(script)
         return print("%-18s FAILED. Output withheld. Going on without it." % script)
     if r.returncode:
@@ -57,7 +57,7 @@ def main():
     icons = OUT / "icons.json"
     stores = json.loads(icons.read_text(encoding="utf-8")).get("stores") if icons.exists() else None
     if a.online or stores is not None:
-        step("build_map.py", [], 0)
+        step("build_map.py", ["--draft"], 0)                 # only so the next steps know the sites; stopping there must not use up today's news
     if a.online:
         step("check_breaches.py", [], 0, True)
         two = OUT / "twofactor.json"

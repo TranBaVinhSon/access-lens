@@ -975,8 +975,9 @@ def site_icons():
 
 def breaches():
     """The saved breach matches, without those for services that are no longer on the map."""
-    b = load("breaches.json", None)
-    return b and dict(b, hits=[h for h in b.get("hits", []) if h.get("node") in nodes])
+    b, bare = load("breaches.json", None), lambda nid: nid.split(":")[0] if nid.split(":")[0] in CAT.services else nid      # a second account adds ":name" to the id
+    here = {bare(n) for n in nodes}
+    return b and dict(b, hits=[h for h in b.get("hits", []) if bare(str(h.get("node"))) in here])
 
 
 def facts():
@@ -1029,8 +1030,8 @@ def event_key(x):
 PREV = set()
 
 
-def compare(now_facts):
-    """Save today's facts and return what changed since the last scan made on an earlier day."""
+def compare(now_facts, draft=False):
+    """Save today's facts (not for a draft) and return what changed since the last scan made on an earlier day."""
     hist, today = OUT / "history", TODAY.isoformat()
     old = sorted(p for p in hist.glob("*.json") if p.stem < today) if hist.exists() else []
     base = json.loads(old[-1].read_text(encoding="utf-8")) if old else None
@@ -1038,7 +1039,8 @@ def compare(now_facts):
     # A change of scope must not bring excluded names back as "removed" items.
     browser = {k: v for k, v in RUNS.get("scan_history", {}).items() if k != "active"}
     scope = hashlib.sha256(json.dumps([RUNS.get("scan_local"), browser], sort_keys=True).encode()).hexdigest()
-    safe_write(hist / (today + ".json"), json.dumps(dict(date=today, scope=scope, sources=srcs, facts=now_facts), ensure_ascii=False))
+    if not draft:
+        safe_write(hist / (today + ".json"), json.dumps(dict(date=today, scope=scope, sources=srcs, facts=now_facts), ensure_ascii=False))
     for p in old[:-12]:
         p.unlink()
     if not base or base.get("scope") != scope:
@@ -1066,6 +1068,7 @@ def main():
     global EL, OUTGO, RUNS, OVER, TWO, CLOSE
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--breached", metavar="NAME")
+    ap.add_argument("--draft", action="store_true", help="do not count this build as a check that later ones are compared with")
     a = ap.parse_args()
     RUNS = load("config.json", {}).get("runs", {})
     OVER = load("overrides.json", {})
@@ -1130,7 +1133,7 @@ def main():
             f["edges"] = [e["id"] for e in EL if e["from"] == f["cuts"][0] and e["to"].split("#")[0] == f["cuts"][1] and (e["kind"] == "mail" or e["kind"] == "grant" and (e.get("limited") or None) == f["cuts"][2])]
             f["rm"] = next((e["rm"] for e in EL if e["id"] in f["edges"] and e.get("rm") and e["kind"] == "grant"), None) or next((e["rm"] for e in EL if e["id"] in f["edges"] and e.get("rm")), None)
     findings.sort(key=lambda f: (bool(f.get("fixed")), order[f["severity"]], -f["rank"], f["title"]))
-    g, changes = gaps(), compare(facts())
+    g, changes = gaps(), compare(facts(), a.draft)
     worry = lambda x: 3 if re.search(r"(?i)worm|new device|unrecogni|password|recovery|two-factor|2-step", "%s %s" % (x.get("what"), x.get("detail"))) else 2 if re.search(r"(?i)key|token|was given access|made public", x.get("what") or "") else 1
     activity.sort(key=lambda x: (x.get("when") or "", worry(x)), reverse=True)
     recent = lambda x: not x.get("when") or (age(x["when"]) is not None and age(x["when"]) <= 90)

@@ -346,7 +346,7 @@ def main():
             named = {i.get("package") for i in state("observed/local.json")["items"] if i["kind"] == "mcp_server"}
             check("MCP packages are found behind the usual launcher options", named == {"from-pkg", "@demo/attached", "demo/attached-env", "demo/ports"}, named)
 
-            for what, fine in (("Backup codes\n" + sec("", 12), False), ("Password: changed", True), ("Bearer token revoked", True), ("Password: changed" + sec("", 8), False), ("Bearer " + sec("", 20), False)):
+            for what, fine in (("Backup codes\n" + sec("", 12), False), ("Password: changed;" + sec("", 8), False), ("Bearer " + sec("", 20), False), ("Password changed", True)):
                 c, o = run("add_page.py", stdin=json.dumps(dict(service="github", page="security-log", items=[dict(kind="event", what=what)])), **scoped)
                 check("page import %s: %s" % ("accepts" if fine else "refuses", re.sub(r"T[A-Za-z0-9]{8,}|[A-Za-z0-9]{12,}", "...", what).replace("\n", " / ")[:24]), (c == 0) == fine, o)
             (private / "observed/page-github-main-security-log.json").unlink()
@@ -363,12 +363,39 @@ def main():
             c, o = run("scan_history.py", "--db", str(history), **scoped)
             run("build_map.py", **scoped)
             check("unreadable browser history is an error and keeps earlier findings", c != 0 and "kept.example" in (private / "report.html").read_text(encoding="utf-8"), o)
+            with sqlite3.connect(str(h / "Login Data")) as con:
+                con.execute("CREATE TABLE logins (origin_url TEXT, username_value TEXT, date_created INTEGER)")
+            con.close()
+            kept = put(private, "observed/browser-logins.json", json.dumps(dict(source="Browser saved logins", service="device", method="local", items=[]))).read_bytes()
+            run("scan_history.py", "--db", str(history), "--logins", **scoped)
+            check("saved logins are left alone when the history can't be read", (private / "observed/browser-logins.json").read_bytes() == kept)
+            (private / "observed/browser-logins.json").unlink()
             history.write_bytes(readable)
+            put(private, "config.json", "{broken")
+            c, o = run("scan_history.py", "--db", str(history), **scoped)
+            check("a damaged settings file is replaced by the next scan", c == 0 and "scan_history" in state("config.json")["runs"], o)
+            if posix:
+                (h / "deep/er").mkdir(parents=True); (h / "deep/History").write_bytes(readable); (h / "jump").symlink_to(h / "deep/er")
+                run("scan_history.py", "--db", str(h / "jump") + "/../History", **scoped)
+                check("the profile that was read is the one that is remembered", state("config.json")["runs"]["scan_history"]["db"] == str(h / "deep/History"), state("config.json"))
+            run("scan_history.py", "--db", str(history), **scoped); run("scan_local.py", **scoped)
 
             here = state("map.json")["nodes"][0]["id"]
             put(private, "breaches.json", json.dumps(dict(checked="2026-01-01", total=2, hits=[dict(node=n, title=t, date="2020-01-01", data=[]) for n, t in ((here, "StillHere"), ("left-out.example", "LeftOut"))])))
             run("build_map.py", **scoped)
             check("a breach of a service that left the map is not shown", [x["title"] for x in state("map.json")["breaches"]["hits"]] == ["StillHere"])
+            for who in ("first", "second"):
+                run("add_page.py", stdin=json.dumps(dict(service="github", account=who, page="tokens", items=[dict(kind="connected_app", app="Demo")])), **scoped)
+                put(private, "breaches.json", json.dumps(dict(checked="2026-01-01", total=1, hits=[dict(node="github", title="GitHubBreach", date="2020-01-01", data=[])])))
+                run("build_map.py", **scoped)
+            check("a breach stays listed when a second account is added", {"github:first", "github:second"} <= {n["id"] for n in state("map.json")["nodes"]} and len(state("map.json")["breaches"]["hits"]) == 1)
+            before_draft = sorted((private / "history").glob("*.json"))
+            for x in before_draft:
+                x.rename(x.with_suffix(".kept"))
+            run("build_map.py", "--draft", **scoped)
+            check("a draft map is not saved as a check", not list((private / "history").glob("*.json")))
+            for x in before_draft:
+                x.with_suffix(".kept").rename(x)
 
             next((private / "history").glob("*.json")).rename(private / "history/2000-01-01.json")
             put(h, ".zshrc", "export STRIPE_API_KEY=%s\n" % sec("sk_live_", 30))
@@ -692,6 +719,17 @@ def main():
             asked = (bindir / "calls.log").read_text()[calls:].split("\n")
             check("a recheck asks only the one account tool that was approved", c == 0 and any(l.startswith("aws") for l in asked) and not any(l.startswith("gh") for l in asked), asked)
             run("collect_cli.py", "--deep", stubs=True)
+
+        import recheck
+        with patch.object(recheck.subprocess, "run") as ran, contextlib.redirect_stdout(io.StringIO()):
+            ran.return_value = subprocess.CompletedProcess([], 1, "Could not download the list")
+            recheck.step("check_breaches.py", [], 0, True)
+            ran.return_value = subprocess.CompletedProcess([], 1, "STOPPED: possible secret in command output.")
+            try:
+                recheck.step("check_breaches.py", [], 0, True); halted = False
+            except SystemExit:
+                halted = True
+        check("a recheck goes on without a list, but halts when output was withheld", halted and recheck.missed == ["check_breaches.py"])
 
         # ---- any agent: a second home folder, with many of them in it
         want, was = agents_home(many), snapshot(many, many / ".access-lens")

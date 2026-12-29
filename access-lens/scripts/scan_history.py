@@ -161,6 +161,7 @@ def main():
     left_out = {(site(x) or x).lower().lstrip(".") for x in a.exclude_site}
     ours = lambda dom: bool(dom) and not any(dom == s or dom.endswith("." + s) for s in left_out)
     if a.db:
+        a.db = os.path.realpath(a.db)                        # read and remember the same file, however the path was written
         dbs = [("file", a.db, "firefox" if a.db.endswith("places.sqlite") else "safari" if a.db.endswith("History.db") else "chromium")]
     else:
         dbs = [(n, f, k) for k, group in (("chromium", CHROMIUM), ("firefox", FIREFOX), ("safari", SAFARI)) for n, p in group for f in glob.glob(str(HOME / p))]
@@ -188,14 +189,11 @@ def main():
                     e["times"] += times
             except (OSError, sqlite3.Error) as x:
                 failed.append("%s saved logins (%s)" % (name, type(x).__name__))
-        items = []
+        logins = []
         for dom, e in sorted(accounts.items()):
             sid = CAT.find(domain=dom)
-            items.append(dict(kind="service", app=CAT.services[sid]["name"] if sid else dom, app_domain=dom, email=e["emails"][0] if e["emails"] else None, emails=e["emails"] or None,
+            logins.append(dict(kind="service", app=CAT.services[sid]["name"] if sid else dom, app_domain=dom, email=e["emails"][0] if e["emails"] else None, emails=e["emails"] or None,
                               password=True, granted_at=e["made"], last_used=e["used"], used=e["times"] or None))
-        save_observation("browser-logins", dict(source="Browser saved logins", service="device", method="local", complete=False,
-                                                notes=["Sites and email addresses only. The password column was not read."] + notes, items=items))
-        print("Saved logins: %d sites (%d entries). Passwords were not read." % (len(accounts), n))
 
     # ---- history
     found, usage, steps = {}, {}, {}
@@ -238,6 +236,10 @@ def main():
     blind = [x for x in failed if " saved logins (" not in x]
     if len(blind) == len(dbs):
         sys.exit("No browser history could be read%s. What earlier scans found was kept." % (": " + ", ".join(blind) if blind else ""))
+    if a.logins:
+        save_observation("browser-logins", dict(source="Browser saved logins", service="device", method="local", complete=False,
+                                                notes=["Sites and email addresses only. The password column was not read."] + notes, items=logins))
+        print("Saved logins: %d sites (%d entries). Passwords were not read." % (len(accounts), n))
     per = {}
     for (prov, dest), e in found.items():
         sid = CAT.find(domain=dest)
@@ -269,8 +271,8 @@ def main():
         active.append("browser-history")
     if a.logins:
         active.append("browser-logins")
-    options, cfg = dict(db=os.path.abspath(a.db) if a.db else None, logins=a.logins, exclude_site=sorted(left_out)), OUT / "config.json"
-    last = (json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {}).get("runs", {}).get("scan_history", {})
+    options = dict(db=a.db, logins=a.logins, exclude_site=sorted(left_out))
+    last = saved_config().get("runs", {}).get("scan_history", {})
     if failed and all(last.get(k) == v for k, v in options.items()):          # same sources, one unreadable today: keep what it held
         active = sorted({*active, *last.get("active", [])})
     remember_run("scan_history", dict(options, active=active))
