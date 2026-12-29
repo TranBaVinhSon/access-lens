@@ -1,0 +1,3816 @@
+{
+ "version": 3,
+ "services": [
+  {
+   "id": "google",
+   "name": "Google",
+   "domains": [
+    "google.com",
+    "gmail.com",
+    "googleapis.com"
+   ],
+   "category": "identity",
+   "criticality": 5,
+   "data": "email, files, calendar, and every site you sign in to with Google",
+   "pages": [
+    {
+     "what": "Apps connected to your account",
+     "url": "https://myaccount.google.com/linkedapps",
+     "id": "main"
+    },
+    {
+     "what": "How you sign in: 2-Step Verification, passkeys, recovery email and phone",
+     "url": "https://myaccount.google.com/security",
+     "id": "sign-in"
+    }
+   ],
+   "menu": "Google Account > Security > Your connections to third-party apps & services",
+   "documented": true,
+   "env": [
+    "GOOGLE",
+    "GEMINI"
+   ],
+   "aliases": [
+    "google account",
+    "gmail",
+    "google drive",
+    "google calendar",
+    "google workspace"
+   ],
+   "sign_in_provider": true,
+   "inbox": "Gmail inbox",
+   "scopes": [
+    [
+     "mail\\.google\\.com|gmail\\.(modify|readonly|compose|send|insert|settings)|\\bgmail\\b",
+     "read",
+     "Gmail messages",
+     "inbox"
+    ],
+    [
+     "gmail\\.send$",
+     "write",
+     "send email as you"
+    ],
+    [
+     "gmail\\.modify|mail\\.google\\.com",
+     "write",
+     "read, send and delete email"
+    ],
+    [
+     "drive\\.file|drive\\.appdata",
+     "read",
+     "read only files it created or you picked"
+    ],
+    [
+     "drive\\.readonly|drive\\.metadata",
+     "read",
+     "read all Drive files"
+    ],
+    [
+     "auth/drive$|\\bdrive\\b.*(edit|delete|create)",
+     "write",
+     "read, change and delete all Drive files"
+    ],
+    [
+     "cloud-platform$",
+     "admin",
+     "control everything you can reach"
+    ],
+    [
+     "admin\\.directory",
+     "admin",
+     "manage your Workspace"
+    ],
+    [
+     "\\.readonly$",
+     "read",
+     "read data"
+    ],
+    [
+     "calendar",
+     "write",
+     "change calendar events"
+    ],
+    [
+     "contacts",
+     "write",
+     "change contacts"
+    ],
+    [
+     "spreadsheets|documents|presentations",
+     "write",
+     "change all Sheets, Docs and Slides"
+    ],
+    [
+     "youtube",
+     "write",
+     "control the YouTube account"
+    ],
+    [
+     "^(openid|email|profile)$|userinfo\\.(email|profile)|auth/plus\\.me",
+     "identity",
+     "name, email and photo"
+    ]
+   ],
+   "security_log": "https://myaccount.google.com/notifications",
+   "watch": [
+    {
+     "id": "security-activity",
+     "what": "Recent security activity",
+     "url": "https://myaccount.google.com/notifications"
+    },
+    {
+     "id": "devices",
+     "what": "Devices signed in",
+     "url": "https://myaccount.google.com/device-activity"
+    }
+   ],
+   "watch_menu": "Google Account > Security",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "github",
+   "name": "GitHub",
+   "domains": [
+    "github.com",
+    "githubusercontent.com"
+   ],
+   "category": "code",
+   "criticality": 5,
+   "data": "source code, CI secrets, and every site you sign in to with GitHub",
+   "pages": [
+    {
+     "what": "OAuth apps you authorized",
+     "url": "https://github.com/settings/applications",
+     "id": "main"
+    },
+    {
+     "what": "GitHub Apps you authorized",
+     "url": "https://github.com/settings/apps/authorizations",
+     "id": "github-apps"
+    },
+    {
+     "what": "GitHub Apps installed on your repos",
+     "url": "https://github.com/settings/installations",
+     "id": "installed-apps"
+    },
+    {
+     "what": "Classic tokens",
+     "url": "https://github.com/settings/tokens",
+     "id": "tokens"
+    },
+    {
+     "what": "Fine-grained tokens",
+     "url": "https://github.com/settings/personal-access-tokens",
+     "id": "fine-grained-tokens"
+    },
+    {
+     "what": "SSH and GPG keys",
+     "url": "https://github.com/settings/keys",
+     "id": "keys"
+    },
+    {
+     "what": "Password and authentication: two-factor methods and passkeys",
+     "url": "https://github.com/settings/security",
+     "id": "sign-in"
+    }
+   ],
+   "menu": "Settings > Integrations > Applications (tabs: Installed GitHub Apps, Authorized GitHub Apps, Authorized OAuth Apps)",
+   "documented": true,
+   "env": [
+    "GITHUB",
+    "GH_"
+   ],
+   "aliases": [],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [
+    [
+     "^(repo|public_repo)$|contents?:\\s*write|read and write access to .*code",
+     "write",
+     "read and change repositories"
+    ],
+    [
+     "^workflow$|workflows:\\s*write",
+     "write",
+     "change CI workflows"
+    ],
+    [
+     "^delete_repo$",
+     "admin",
+     "delete repositories"
+    ],
+    [
+     "^admin:org$",
+     "admin",
+     "manage organizations"
+    ],
+    [
+     "^admin:(repo_hook|org_hook|public_key|gpg_key|enterprise|ssh_signing_key)",
+     "admin",
+     "manage keys and webhooks"
+    ],
+    [
+     "^(write:|manage_)|:\\s*write$|read and write",
+     "write",
+     "change data"
+    ],
+    [
+     "^gist$",
+     "write",
+     "create gists"
+    ],
+    [
+     "^user$",
+     "write",
+     "change your profile"
+    ],
+    [
+     "^codespace$",
+     "write",
+     "use codespaces"
+    ],
+    [
+     "^(read:user|user:email|user:follow)$|email addresses|public (data|information)|verify your",
+     "identity",
+     "name and email"
+    ],
+    [
+     "^(read:|repo:status|repo_deployment|security_events)|:\\s*read$|read access",
+     "read",
+     "read data"
+    ]
+   ],
+   "security_log": "https://github.com/settings/security-log",
+   "watch": [
+    {
+     "id": "security-log",
+     "what": "Security log",
+     "url": "https://github.com/settings/security-log"
+    },
+    {
+     "id": "sessions",
+     "what": "Sessions",
+     "url": "https://github.com/settings/sessions"
+    }
+   ],
+   "watch_menu": "Settings > Security log (under Archives); Settings > Sessions",
+   "packages": [
+    "@octokit/",
+    "octokit",
+    "pygithub"
+   ],
+   "files": []
+  },
+  {
+   "id": "facebook",
+   "name": "Facebook",
+   "domains": [
+    "facebook.com",
+    "fb.com"
+   ],
+   "category": "identity",
+   "criticality": 4,
+   "data": "profile, messages, and every site you sign in to with Facebook",
+   "pages": [
+    {
+     "what": "Apps and websites",
+     "url": "https://www.facebook.com/settings/?tab=applications",
+     "id": "main"
+    }
+   ],
+   "menu": "Settings & privacy > Settings > Apps and websites (check both the Active and Expired tabs)",
+   "documented": true,
+   "env": [
+    "FACEBOOK",
+    "FB_"
+   ],
+   "aliases": [
+    "meta",
+    "facebook login"
+   ],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [
+    [
+     "^(public_profile|email)$|name and profile picture|email address",
+     "identity",
+     "name, photo and email"
+    ],
+    [
+     "pages_|ads_|business|manage",
+     "write",
+     "manage Pages, ads or business assets"
+    ],
+    [
+     "user_|friends|posts|photos|likes|birthday",
+     "read",
+     "read profile data"
+    ]
+   ],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "Accounts Center > Password and security > Where you're logged in",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "apple",
+   "name": "Apple",
+   "domains": [
+    "apple.com",
+    "icloud.com"
+   ],
+   "category": "identity",
+   "criticality": 5,
+   "data": "iCloud data and every app you sign in to with Apple",
+   "pages": [
+    {
+     "what": "Sign in with Apple",
+     "url": "https://account.apple.com/",
+     "id": "main"
+    }
+   ],
+   "menu": "account.apple.com > Sign-In & Security > Sign in with Apple",
+   "documented": true,
+   "env": [
+    "APPLE"
+   ],
+   "aliases": [
+    "apple id",
+    "sign in with apple",
+    "icloud"
+   ],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "account.apple.com > Devices",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "microsoft",
+   "name": "Microsoft",
+   "domains": [
+    "microsoft.com",
+    "live.com",
+    "outlook.com",
+    "microsoftonline.com",
+    "office.com"
+   ],
+   "category": "identity",
+   "criticality": 5,
+   "data": "Outlook mail, OneDrive, and every site you sign in to with Microsoft",
+   "pages": [
+    {
+     "what": "Apps and services you gave access",
+     "url": "https://account.live.com/consent/Manage",
+     "id": "main"
+    },
+    {
+     "what": "Work or school apps",
+     "url": "https://myapps.microsoft.com/",
+     "id": "work-or-school-apps"
+    }
+   ],
+   "menu": "account.live.com/consent/Manage (it has no obvious link from the main account page)",
+   "documented": true,
+   "env": [
+    "MICROSOFT",
+    "AZURE_AD",
+    "MS_"
+   ],
+   "aliases": [
+    "outlook",
+    "microsoft account",
+    "office 365",
+    "onedrive"
+   ],
+   "sign_in_provider": true,
+   "inbox": "Outlook inbox",
+   "scopes": [
+    [
+     "mail\\.(read|readwrite|send)|imap|outlook",
+     "read",
+     "email messages",
+     "inbox"
+    ],
+    [
+     "mail\\.(readwrite|send)",
+     "write",
+     "read and send email"
+    ],
+    [
+     "files\\.readwrite|onedrive",
+     "write",
+     "change OneDrive files"
+    ],
+    [
+     "files\\.read",
+     "read",
+     "read OneDrive files"
+    ],
+    [
+     "directory|\\.all$",
+     "admin",
+     "control the whole organization"
+    ],
+    [
+     "^(openid|email|profile|user\\.read|offline_access)$|view your (basic )?profile",
+     "identity",
+     "name and email"
+    ]
+   ],
+   "security_log": null,
+   "watch": [
+    {
+     "id": "recent-activity",
+     "what": "Recent activity",
+     "url": "https://account.live.com/Activity"
+    }
+   ],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "x",
+   "name": "X (Twitter)",
+   "domains": [
+    "x.com",
+    "twitter.com"
+   ],
+   "category": "identity",
+   "criticality": 3,
+   "data": "posts, direct messages, and sites you sign in to with X",
+   "pages": [
+    {
+     "what": "Connected apps",
+     "url": "https://x.com/settings/connected_apps",
+     "id": "main"
+    }
+   ],
+   "menu": "Settings > Security and account access > Apps and sessions > Connected apps",
+   "documented": true,
+   "env": [
+    "TWITTER",
+    "X_API"
+   ],
+   "aliases": [
+    "twitter"
+   ],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [
+    [
+     "write|post|direct message|\\bdm\\b",
+     "write",
+     "post or message as you"
+    ],
+    [
+     "read",
+     "read",
+     "read your posts and followers"
+    ]
+   ],
+   "security_log": null,
+   "watch": [
+    {
+     "id": "sessions",
+     "what": "Sessions",
+     "url": "https://x.com/settings/sessions"
+    }
+   ],
+   "watch_menu": "Settings > Security and account access > Apps and sessions",
+   "packages": [
+    "twitter-api-v2",
+    "tweepy"
+   ],
+   "files": []
+  },
+  {
+   "id": "linkedin",
+   "name": "LinkedIn",
+   "domains": [
+    "linkedin.com"
+   ],
+   "category": "identity",
+   "criticality": 3,
+   "data": "profile, messages and contacts",
+   "pages": [
+    {
+     "what": "Permitted services",
+     "url": "https://www.linkedin.com/mypreferences/d/data-sharing-for-permitted-services",
+     "id": "main"
+    }
+   ],
+   "menu": "Settings & Privacy > Data privacy > Other applications > Permitted services",
+   "documented": true,
+   "env": [
+    "LINKEDIN"
+   ],
+   "aliases": [],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "line",
+   "name": "LINE",
+   "domains": [
+    "line.me"
+   ],
+   "category": "identity",
+   "criticality": 4,
+   "data": "messages, profile, and sites you sign in to with LINE",
+   "pages": [],
+   "menu": "In the LINE app: Settings > Account > Authorized apps (連動アプリ)",
+   "documented": true,
+   "env": [
+    "LINE_"
+   ],
+   "aliases": [
+    "line login"
+   ],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@line/bot-sdk",
+    "line-bot-sdk"
+   ],
+   "files": []
+  },
+  {
+   "id": "yahoo-japan",
+   "name": "Yahoo! JAPAN",
+   "domains": [
+    "yahoo.co.jp"
+   ],
+   "category": "identity",
+   "criticality": 4,
+   "data": "mail, shopping, and sites you sign in to with Yahoo! JAPAN ID",
+   "pages": [],
+   "menu": "Yahoo! JAPAN ID account settings > linked services (ID連携)",
+   "documented": false,
+   "env": [],
+   "aliases": [
+    "yahoo! japan id",
+    "yahoo japan"
+   ],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "amazon",
+   "name": "Amazon",
+   "domains": [
+    "amazon.com",
+    "amazon.co.jp"
+   ],
+   "category": "shopping",
+   "criticality": 4,
+   "data": "orders, addresses, saved cards",
+   "pages": [
+    {
+     "what": "Login with Amazon apps",
+     "url": "https://www.amazon.com/ap/adam",
+     "id": "main"
+    }
+   ],
+   "menu": "Account & Lists > Account > Manage Login with Amazon",
+   "documented": false,
+   "env": [],
+   "aliases": [
+    "login with amazon"
+   ],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "discord",
+   "name": "Discord",
+   "domains": [
+    "discord.com",
+    "discord.gg"
+   ],
+   "category": "communication",
+   "criticality": 3,
+   "data": "messages and servers",
+   "pages": [],
+   "menu": "User Settings > Authorized Apps",
+   "documented": true,
+   "env": [
+    "DISCORD"
+   ],
+   "aliases": [],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "discord.js",
+    "discord.py"
+   ],
+   "files": []
+  },
+  {
+   "id": "slack",
+   "name": "Slack",
+   "domains": [
+    "slack.com"
+   ],
+   "category": "communication",
+   "criticality": 4,
+   "data": "messages and files in your workspaces",
+   "pages": [
+    {
+     "what": "Apps in your workspace",
+     "url": "https://slack.com/apps/manage",
+     "id": "main"
+    }
+   ],
+   "menu": "Workspace menu > Tools & settings > Manage apps",
+   "documented": false,
+   "env": [
+    "SLACK"
+   ],
+   "aliases": [],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [
+    [
+     "admin",
+     "admin",
+     "manage the workspace"
+    ],
+    [
+     "write|:manage|send",
+     "write",
+     "post messages or change channels"
+    ],
+    [
+     "history|read|search",
+     "read",
+     "read messages and files"
+    ],
+    [
+     "^identity\\.",
+     "identity",
+     "name and email"
+    ]
+   ],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "Profile > Account settings > Access logs",
+   "packages": [
+    "@slack/",
+    "slack-sdk",
+    "slack-bolt"
+   ],
+   "files": []
+  },
+  {
+   "id": "gitlab",
+   "name": "GitLab",
+   "domains": [
+    "gitlab.com"
+   ],
+   "category": "code",
+   "criticality": 5,
+   "data": "source code and CI secrets",
+   "pages": [
+    {
+     "what": "Authorized applications",
+     "url": "https://gitlab.com/-/user_settings/applications",
+     "id": "main"
+    },
+    {
+     "what": "Access tokens",
+     "url": "https://gitlab.com/-/user_settings/personal_access_tokens",
+     "id": "access-tokens"
+    }
+   ],
+   "menu": "Edit profile > Applications",
+   "documented": false,
+   "env": [
+    "GITLAB",
+    "GL_"
+   ],
+   "aliases": [],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [
+    [
+     "^api$",
+     "admin",
+     "control everything through the API"
+    ],
+    [
+     "write_repository|write_registry",
+     "write",
+     "push code or packages"
+    ],
+    [
+     "read_api|read_repository|read_registry",
+     "read",
+     "read code"
+    ],
+    [
+     "openid|email|profile|read_user",
+     "identity",
+     "name and email"
+    ]
+   ],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": [
+    ".gitlab-ci.yml"
+   ]
+  },
+  {
+   "id": "bitbucket",
+   "name": "Bitbucket",
+   "domains": [
+    "bitbucket.org"
+   ],
+   "category": "code",
+   "criticality": 5,
+   "data": "source code",
+   "pages": [
+    {
+     "what": "App authorizations",
+     "url": "https://bitbucket.org/account/settings/app-authorizations/",
+     "id": "main"
+    }
+   ],
+   "menu": "Personal settings > App authorizations",
+   "documented": false,
+   "env": [
+    "BITBUCKET"
+   ],
+   "aliases": [],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": [
+    "bitbucket-pipelines.yml"
+   ]
+  },
+  {
+   "id": "atlassian",
+   "name": "Atlassian",
+   "domains": [
+    "atlassian.com",
+    "atlassian.net"
+   ],
+   "category": "work",
+   "criticality": 4,
+   "data": "Jira issues and Confluence pages",
+   "pages": [
+    {
+     "what": "Connected apps",
+     "url": "https://id.atlassian.com/manage-profile/apps",
+     "id": "main"
+    },
+    {
+     "what": "API tokens",
+     "url": "https://id.atlassian.com/manage-profile/security/api-tokens",
+     "id": "api-tokens"
+    }
+   ],
+   "menu": "Account settings > Connected apps",
+   "documented": false,
+   "env": [
+    "JIRA",
+    "CONFLUENCE",
+    "ATLASSIAN"
+   ],
+   "aliases": [
+    "jira",
+    "confluence"
+   ],
+   "sign_in_provider": true,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "aws",
+   "name": "AWS",
+   "domains": [
+    "amazonaws.com",
+    "aws.amazon.com"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "servers, databases, backups and the bill",
+   "pages": [
+    {
+     "what": "Access keys and roles",
+     "url": "https://console.aws.amazon.com/iam/",
+     "id": "main"
+    }
+   ],
+   "menu": "IAM > Users > Security credentials",
+   "documented": false,
+   "env": [
+    "AWS"
+   ],
+   "aliases": [
+    "amazon web services"
+   ],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "CloudTrail > Event history (collect_cli.py reads it for you)",
+   "packages": [
+    "@aws-sdk/",
+    "aws-sdk",
+    "boto3",
+    "botocore",
+    "aws-cdk-lib",
+    "aws-amplify",
+    "@aws-amplify/"
+   ],
+   "files": [
+    "serverless.yml",
+    "serverless.yaml",
+    "samconfig.toml",
+    "amplify.yml",
+    "cdk.json"
+   ],
+   "icon": "aws.amazon.com"
+  },
+  {
+   "id": "gcp",
+   "name": "Google Cloud",
+   "domains": [
+    "cloud.google.com"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "servers, databases and the bill",
+   "pages": [
+    {
+     "what": "Keys and service accounts",
+     "url": "https://console.cloud.google.com/apis/credentials",
+     "id": "main"
+    }
+   ],
+   "menu": "APIs & Services > Credentials",
+   "documented": false,
+   "env": [
+    "GCP",
+    "GCLOUD",
+    "GOOGLE_APPLICATION"
+   ],
+   "aliases": [
+    "google cloud platform"
+   ],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@google-cloud/",
+    "google-cloud-",
+    "googleapis",
+    "google-api-python-client"
+   ],
+   "files": [
+    "cloudbuild.yaml"
+   ]
+  },
+  {
+   "id": "azure",
+   "name": "Azure",
+   "domains": [
+    "azure.com"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "servers, databases and the bill",
+   "pages": [
+    {
+     "what": "App registrations",
+     "url": "https://portal.azure.com/",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "AZURE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@azure/",
+    "azure-"
+   ],
+   "files": [
+    "azure-pipelines.yml"
+   ]
+  },
+  {
+   "id": "cloudflare",
+   "name": "Cloudflare",
+   "domains": [
+    "cloudflare.com"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "DNS, domains and traffic for your sites",
+   "pages": [
+    {
+     "what": "API tokens",
+     "url": "https://dash.cloudflare.com/profile/api-tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "My Profile > API Tokens",
+   "documented": false,
+   "env": [
+    "CF_",
+    "CLOUDFLARE",
+    "R2"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "Manage Account > Audit Log",
+   "packages": [
+    "wrangler",
+    "@cloudflare/"
+   ],
+   "files": [
+    "wrangler.toml",
+    "wrangler.json",
+    "wrangler.jsonc"
+   ]
+  },
+  {
+   "id": "vercel",
+   "name": "Vercel",
+   "domains": [
+    "vercel.com"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "deployments and every environment variable stored there",
+   "pages": [
+    {
+     "what": "Tokens",
+     "url": "https://vercel.com/account/settings/tokens",
+     "id": "main"
+    },
+    {
+     "what": "Integrations",
+     "url": "https://vercel.com/dashboard/integrations",
+     "id": "integrations"
+    }
+   ],
+   "menu": "Team > Integrations; Account Settings > Tokens",
+   "documented": false,
+   "env": [
+    "VERCEL"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@vercel/",
+    "vercel"
+   ],
+   "files": [
+    "vercel.json",
+    ".vercel/project.json"
+   ]
+  },
+  {
+   "id": "netlify",
+   "name": "Netlify",
+   "domains": [
+    "netlify.com"
+   ],
+   "category": "cloud",
+   "criticality": 4,
+   "data": "deployments and environment variables",
+   "pages": [
+    {
+     "what": "Applications",
+     "url": "https://app.netlify.com/user/applications",
+     "id": "main"
+    }
+   ],
+   "menu": "User settings > Applications",
+   "documented": false,
+   "env": [
+    "NETLIFY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "netlify-cli",
+    "@netlify/"
+   ],
+   "files": [
+    "netlify.toml"
+   ]
+  },
+  {
+   "id": "heroku",
+   "name": "Heroku",
+   "domains": [
+    "heroku.com"
+   ],
+   "category": "cloud",
+   "criticality": 4,
+   "data": "apps, config vars and databases",
+   "pages": [
+    {
+     "what": "Applications",
+     "url": "https://dashboard.heroku.com/account/applications",
+     "id": "main"
+    }
+   ],
+   "menu": "Account settings > Applications",
+   "documented": false,
+   "env": [
+    "HEROKU"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": [
+    "heroku.yml"
+   ]
+  },
+  {
+   "id": "digitalocean",
+   "name": "DigitalOcean",
+   "domains": [
+    "digitalocean.com"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "servers and databases",
+   "pages": [
+    {
+     "what": "API tokens",
+     "url": "https://cloud.digitalocean.com/account/api/tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "API > Tokens",
+   "documented": false,
+   "env": [
+    "DIGITALOCEAN",
+    "DO_API",
+    "DO_TOKEN",
+    "DO_ACCESS",
+    "DOCTL"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": [
+    ".do/app.yaml"
+   ]
+  },
+  {
+   "id": "fly",
+   "name": "Fly.io",
+   "domains": [
+    "fly.io"
+   ],
+   "category": "cloud",
+   "criticality": 4,
+   "data": "apps and secrets",
+   "pages": [
+    {
+     "what": "Tokens",
+     "url": "https://fly.io/user/personal_access_tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "FLY_"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@fly/"
+   ],
+   "files": [
+    "fly.toml"
+   ]
+  },
+  {
+   "id": "railway",
+   "name": "Railway",
+   "domains": [
+    "railway.app",
+    "railway.com"
+   ],
+   "category": "cloud",
+   "criticality": 4,
+   "data": "apps, databases and variables",
+   "pages": [
+    {
+     "what": "Tokens",
+     "url": "https://railway.com/account/tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "RAILWAY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": [
+    "railway.json",
+    "railway.toml"
+   ]
+  },
+  {
+   "id": "render",
+   "name": "Render",
+   "domains": [
+    "render.com"
+   ],
+   "category": "cloud",
+   "criticality": 4,
+   "data": "apps, databases and variables",
+   "pages": [
+    {
+     "what": "API keys",
+     "url": "https://dashboard.render.com/u/settings",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "RENDER"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": [
+    "render.yaml"
+   ]
+  },
+  {
+   "id": "supabase",
+   "name": "Supabase",
+   "domains": [
+    "supabase.com",
+    "supabase.co"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your database and its users",
+   "pages": [
+    {
+     "what": "Access tokens",
+     "url": "https://supabase.com/dashboard/account/tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "Account > Access Tokens",
+   "documented": false,
+   "env": [
+    "SUPABASE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@supabase/",
+    "supabase"
+   ],
+   "files": [
+    "supabase/config.toml"
+   ]
+  },
+  {
+   "id": "neon",
+   "name": "Neon",
+   "domains": [
+    "neon.tech"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your database",
+   "pages": [
+    {
+     "what": "API keys",
+     "url": "https://console.neon.tech/app/settings/api-keys",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "NEON"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@neondatabase/"
+   ],
+   "files": []
+  },
+  {
+   "id": "planetscale",
+   "name": "PlanetScale",
+   "domains": [
+    "planetscale.com"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your database",
+   "pages": [],
+   "menu": "Settings > Service tokens",
+   "documented": false,
+   "env": [
+    "PLANETSCALE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@planetscale/"
+   ],
+   "files": []
+  },
+  {
+   "id": "mongodb",
+   "name": "MongoDB",
+   "domains": [
+    "mongodb.com",
+    "mongodb.net"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your database",
+   "pages": [],
+   "menu": "Atlas > Access Manager",
+   "documented": false,
+   "env": [
+    "MONGO"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "mongodb",
+    "mongoose",
+    "pymongo",
+    "motor"
+   ],
+   "files": []
+  },
+  {
+   "id": "postgres",
+   "name": "Postgres database",
+   "domains": [],
+   "category": "data",
+   "criticality": 5,
+   "data": "a database",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "POSTGRES",
+    "PG",
+    "DATABASE_URL",
+    "DB_"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "redis",
+   "name": "Redis / Upstash",
+   "domains": [
+    "upstash.com",
+    "redis.io"
+   ],
+   "category": "data",
+   "criticality": 3,
+   "data": "cached data",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "REDIS",
+    "UPSTASH"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "firebase",
+   "name": "Firebase",
+   "domains": [
+    "firebaseapp.com",
+    "firebase.google.com"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your database and its users",
+   "pages": [
+    {
+     "what": "Project settings",
+     "url": "https://console.firebase.google.com/",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "FIREBASE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "firebase",
+    "firebase-admin",
+    "firebase-functions",
+    "firebase-tools"
+   ],
+   "files": [
+    "firebase.json",
+    ".firebaserc"
+   ]
+  },
+  {
+   "id": "snowflake",
+   "name": "Snowflake",
+   "domains": [
+    "snowflake.com"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your data warehouse",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "SNOWFLAKE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "snowflake-sdk",
+    "snowflake-connector-python"
+   ],
+   "files": []
+  },
+  {
+   "id": "databricks",
+   "name": "Databricks",
+   "domains": [
+    "databricks.com"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your data and jobs",
+   "pages": [],
+   "menu": "Settings > Developer > Access tokens",
+   "documented": false,
+   "env": [
+    "DATABRICKS"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "databricks-sdk",
+    "@databricks/"
+   ],
+   "files": []
+  },
+  {
+   "id": "npm",
+   "name": "npm",
+   "domains": [
+    "npmjs.com",
+    "npmjs.org"
+   ],
+   "category": "code",
+   "criticality": 5,
+   "data": "packages you publish, and everyone who installs them",
+   "pages": [
+    {
+     "what": "Access tokens",
+     "url": "https://www.npmjs.com/settings/~/tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "Account > Access Tokens",
+   "documented": false,
+   "env": [
+    "NPM",
+    "NODE_AUTH"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "pypi",
+   "name": "PyPI",
+   "domains": [
+    "pypi.org"
+   ],
+   "category": "code",
+   "criticality": 5,
+   "data": "packages you publish",
+   "pages": [
+    {
+     "what": "API tokens",
+     "url": "https://pypi.org/manage/account/",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "PYPI",
+    "TWINE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "cargo",
+   "name": "crates.io",
+   "domains": [
+    "crates.io"
+   ],
+   "category": "code",
+   "criticality": 4,
+   "data": "crates you publish",
+   "pages": [
+    {
+     "what": "API tokens",
+     "url": "https://crates.io/settings/tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "CARGO"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "rubygems",
+   "name": "RubyGems",
+   "domains": [
+    "rubygems.org"
+   ],
+   "category": "code",
+   "criticality": 4,
+   "data": "gems you publish",
+   "pages": [
+    {
+     "what": "API keys",
+     "url": "https://rubygems.org/profile/api_keys",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "GEM_"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "docker",
+   "name": "Docker Hub",
+   "domains": [
+    "docker.com",
+    "docker.io"
+   ],
+   "category": "code",
+   "criticality": 4,
+   "data": "images you publish",
+   "pages": [
+    {
+     "what": "Access tokens",
+     "url": "https://app.docker.com/settings/personal-access-tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "DOCKER"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "circleci",
+   "name": "CircleCI",
+   "domains": [
+    "circleci.com"
+   ],
+   "category": "code",
+   "criticality": 5,
+   "data": "CI secrets and deploy keys",
+   "pages": [
+    {
+     "what": "Tokens",
+     "url": "https://app.circleci.com/settings/user/tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "CIRCLE"
+   ],
+   "aliases": [
+    "circleci checks"
+   ],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": [
+    ".circleci/config.yml"
+   ]
+  },
+  {
+   "id": "terraform",
+   "name": "HCP Terraform",
+   "domains": [
+    "app.terraform.io",
+    "terraform.io"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "infrastructure state and cloud credentials",
+   "pages": [
+    {
+     "what": "Tokens",
+     "url": "https://app.terraform.io/app/settings/tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "TF_",
+    "TERRAFORM"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "pulumi",
+   "name": "Pulumi",
+   "domains": [
+    "pulumi.com"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "infrastructure state",
+   "pages": [
+    {
+     "what": "Tokens",
+     "url": "https://app.pulumi.com/account/tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "PULUMI"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@pulumi/",
+    "pulumi"
+   ],
+   "files": [
+    "Pulumi.yaml"
+   ]
+  },
+  {
+   "id": "vault",
+   "name": "HashiCorp Vault",
+   "domains": [],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "every secret stored in it",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "VAULT"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "doppler",
+   "name": "Doppler",
+   "domains": [
+    "doppler.com"
+   ],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "every secret stored in it",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "DOPPLER"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@dopplerhq/"
+   ],
+   "files": [
+    "doppler.yaml"
+   ]
+  },
+  {
+   "id": "kubernetes",
+   "name": "Kubernetes cluster",
+   "domains": [],
+   "category": "cloud",
+   "criticality": 5,
+   "data": "everything running in the cluster",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "KUBE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "sentry",
+   "name": "Sentry",
+   "domains": [
+    "sentry.io"
+   ],
+   "category": "monitoring",
+   "criticality": 3,
+   "data": "error logs, which often contain user data",
+   "pages": [
+    {
+     "what": "Auth tokens",
+     "url": "https://sentry.io/settings/account/api/auth-tokens/",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "SENTRY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@sentry/",
+    "sentry-sdk"
+   ],
+   "files": [
+    "sentry.properties"
+   ]
+  },
+  {
+   "id": "rollbar",
+   "name": "Rollbar",
+   "domains": [
+    "rollbar.com"
+   ],
+   "category": "monitoring",
+   "criticality": 3,
+   "data": "error logs, which often contain user data",
+   "pages": [],
+   "menu": "Account Settings > Integrations and Access Tokens",
+   "documented": false,
+   "env": [
+    "ROLLBAR"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "rollbar"
+   ],
+   "files": []
+  },
+  {
+   "id": "datadog",
+   "name": "Datadog",
+   "domains": [
+    "datadoghq.com"
+   ],
+   "category": "monitoring",
+   "criticality": 4,
+   "data": "logs and infrastructure details",
+   "pages": [],
+   "menu": "Organization Settings > API Keys",
+   "documented": false,
+   "env": [
+    "DATADOG",
+    "DD_"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "dd-trace",
+    "ddtrace",
+    "datadog",
+    "@datadog/"
+   ],
+   "files": []
+  },
+  {
+   "id": "newrelic",
+   "name": "New Relic",
+   "domains": [
+    "newrelic.com"
+   ],
+   "category": "monitoring",
+   "criticality": 3,
+   "data": "logs and metrics",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "NEW_RELIC"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "newrelic"
+   ],
+   "files": []
+  },
+  {
+   "id": "grafana",
+   "name": "Grafana",
+   "domains": [
+    "grafana.com"
+   ],
+   "category": "monitoring",
+   "criticality": 3,
+   "data": "metrics and data source credentials",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "GRAFANA"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "posthog",
+   "name": "PostHog",
+   "domains": [
+    "posthog.com"
+   ],
+   "category": "monitoring",
+   "criticality": 3,
+   "data": "product analytics and session recordings",
+   "pages": [
+    {
+     "what": "Personal API keys",
+     "url": "https://app.posthog.com/settings/user-api-keys",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "POSTHOG"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "posthog-js",
+    "posthog-node",
+    "posthog"
+   ],
+   "files": []
+  },
+  {
+   "id": "mixpanel",
+   "name": "Mixpanel",
+   "domains": [
+    "mixpanel.com"
+   ],
+   "category": "monitoring",
+   "criticality": 3,
+   "data": "product analytics",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "MIXPANEL"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "mixpanel",
+    "mixpanel-browser"
+   ],
+   "files": []
+  },
+  {
+   "id": "segment",
+   "name": "Segment",
+   "domains": [
+    "segment.com"
+   ],
+   "category": "monitoring",
+   "criticality": 4,
+   "data": "customer event data",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "SEGMENT"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@segment/",
+    "analytics-node"
+   ],
+   "files": []
+  },
+  {
+   "id": "stripe",
+   "name": "Stripe",
+   "domains": [
+    "stripe.com"
+   ],
+   "category": "money",
+   "criticality": 5,
+   "data": "payments, refunds and customer details",
+   "pages": [
+    {
+     "what": "API keys",
+     "url": "https://dashboard.stripe.com/apikeys",
+     "id": "main"
+    },
+    {
+     "what": "Connected apps",
+     "url": "https://dashboard.stripe.com/settings/apps",
+     "id": "connected-apps"
+    }
+   ],
+   "menu": "Settings > Installed apps",
+   "documented": false,
+   "env": [
+    "STRIPE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "stripe",
+    "@stripe/"
+   ],
+   "files": []
+  },
+  {
+   "id": "paypal",
+   "name": "PayPal",
+   "domains": [
+    "paypal.com"
+   ],
+   "category": "money",
+   "criticality": 5,
+   "data": "money and cards",
+   "pages": [],
+   "menu": "Settings > Payments; Settings > Security > Permissions you've given",
+   "documented": false,
+   "env": [
+    "PAYPAL"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@paypal/",
+    "paypalrestsdk"
+   ],
+   "files": []
+  },
+  {
+   "id": "wise",
+   "name": "Wise",
+   "domains": [
+    "wise.com"
+   ],
+   "category": "money",
+   "criticality": 5,
+   "data": "money",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "WISE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "moneyforward",
+   "name": "Money Forward",
+   "domains": [
+    "moneyforward.com"
+   ],
+   "category": "money",
+   "criticality": 5,
+   "data": "linked bank and card data",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "MONEYFORWARD"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "freee",
+   "name": "freee",
+   "domains": [
+    "freee.co.jp"
+   ],
+   "category": "money",
+   "criticality": 5,
+   "data": "accounting data",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "FREEE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "openai",
+   "name": "OpenAI",
+   "domains": [
+    "openai.com",
+    "chatgpt.com"
+   ],
+   "category": "ai",
+   "criticality": 4,
+   "data": "chats, connected apps and API spend",
+   "pages": [
+    {
+     "what": "API keys",
+     "url": "https://platform.openai.com/api-keys",
+     "id": "main"
+    }
+   ],
+   "menu": "ChatGPT: Settings > Apps & Connectors",
+   "documented": false,
+   "env": [
+    "OPENAI"
+   ],
+   "aliases": [
+    "chatgpt",
+    "chatgpt codex connector",
+    "chatgpt connector",
+    "codex",
+    "openai / chatgpt"
+   ],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "openai",
+    "@openai/"
+   ],
+   "files": []
+  },
+  {
+   "id": "anthropic",
+   "name": "Claude",
+   "domains": [
+    "anthropic.com",
+    "claude.ai",
+    "claude.com"
+   ],
+   "category": "ai",
+   "criticality": 4,
+   "data": "chats, API spend, and every connector you turned on",
+   "pages": [
+    {
+     "what": "Connectors",
+     "url": "https://claude.ai/settings/connectors",
+     "id": "main"
+    },
+    {
+     "what": "API keys",
+     "url": "https://platform.claude.com/settings/keys",
+     "id": "api-keys"
+    }
+   ],
+   "menu": "Settings > Connectors",
+   "documented": false,
+   "env": [
+    "ANTHROPIC",
+    "CLAUDE"
+   ],
+   "aliases": [
+    "anthropic",
+    "claude",
+    "claude / anthropic",
+    "claude code"
+   ],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@anthropic-ai/",
+    "anthropic"
+   ],
+   "files": []
+  },
+  {
+   "id": "cursor",
+   "name": "Cursor",
+   "domains": [
+    "cursor.com",
+    "cursor.sh"
+   ],
+   "category": "ai",
+   "criticality": 4,
+   "data": "code you open and connected repositories",
+   "pages": [
+    {
+     "what": "Integrations",
+     "url": "https://cursor.com/dashboard?tab=integrations",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "CURSOR"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "huggingface",
+   "name": "Hugging Face",
+   "domains": [
+    "huggingface.co"
+   ],
+   "category": "ai",
+   "criticality": 3,
+   "data": "models and datasets",
+   "pages": [
+    {
+     "what": "Tokens",
+     "url": "https://huggingface.co/settings/tokens",
+     "id": "main"
+    },
+    {
+     "what": "Connected apps",
+     "url": "https://huggingface.co/settings/connected-applications",
+     "id": "connected-apps"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "HF_",
+    "HUGGING"
+   ],
+   "aliases": [
+    "hugging face"
+   ],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@huggingface/",
+    "huggingface-hub"
+   ],
+   "files": []
+  },
+  {
+   "id": "replicate",
+   "name": "Replicate",
+   "domains": [
+    "replicate.com"
+   ],
+   "category": "ai",
+   "criticality": 3,
+   "data": "API spend",
+   "pages": [
+    {
+     "what": "API tokens",
+     "url": "https://replicate.com/account/api-tokens",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "REPLICATE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "replicate"
+   ],
+   "files": []
+  },
+  {
+   "id": "groq",
+   "name": "Groq",
+   "domains": [
+    "groq.com"
+   ],
+   "category": "ai",
+   "criticality": 2,
+   "data": "API spend",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "GROQ"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "groq-sdk",
+    "groq"
+   ],
+   "files": []
+  },
+  {
+   "id": "xai",
+   "name": "xAI",
+   "domains": [
+    "x.ai"
+   ],
+   "category": "ai",
+   "criticality": 2,
+   "data": "API spend",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "XAI"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "deepseek",
+   "name": "DeepSeek",
+   "domains": [
+    "deepseek.com"
+   ],
+   "category": "ai",
+   "criticality": 2,
+   "data": "API spend",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "DEEPSEEK"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "elevenlabs",
+   "name": "ElevenLabs",
+   "domains": [
+    "elevenlabs.io"
+   ],
+   "category": "ai",
+   "criticality": 2,
+   "data": "API spend and voices",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "ELEVENLABS",
+    "ELEVEN"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "elevenlabs",
+    "@elevenlabs/"
+   ],
+   "files": []
+  },
+  {
+   "id": "tavily",
+   "name": "Tavily",
+   "domains": [
+    "tavily.com"
+   ],
+   "category": "ai",
+   "criticality": 1,
+   "data": "API spend",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "TAVILY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "tavily",
+    "tavily-python",
+    "@tavily/"
+   ],
+   "files": []
+  },
+  {
+   "id": "notion",
+   "name": "Notion",
+   "domains": [
+    "notion.so",
+    "notion.com"
+   ],
+   "category": "work",
+   "criticality": 4,
+   "data": "notes and documents",
+   "pages": [
+    {
+     "what": "Integrations",
+     "url": "https://www.notion.so/profile/integrations",
+     "id": "main"
+    }
+   ],
+   "menu": "Settings > Connections",
+   "documented": false,
+   "env": [
+    "NOTION"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@notionhq/",
+    "notion-client"
+   ],
+   "files": []
+  },
+  {
+   "id": "linear",
+   "name": "Linear",
+   "domains": [
+    "linear.app"
+   ],
+   "category": "work",
+   "criticality": 3,
+   "data": "issues and roadmaps",
+   "pages": [],
+   "menu": "Settings > Account > Security & access",
+   "documented": false,
+   "env": [
+    "LINEAR"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@linear/"
+   ],
+   "files": []
+  },
+  {
+   "id": "figma",
+   "name": "Figma",
+   "domains": [
+    "figma.com"
+   ],
+   "category": "work",
+   "criticality": 3,
+   "data": "design files",
+   "pages": [],
+   "menu": "Settings > Security > Connected apps",
+   "documented": false,
+   "env": [
+    "FIGMA"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "airtable",
+   "name": "Airtable",
+   "domains": [
+    "airtable.com"
+   ],
+   "category": "work",
+   "criticality": 4,
+   "data": "tables and records",
+   "pages": [
+    {
+     "what": "Integrations",
+     "url": "https://airtable.com/account/integrations",
+     "id": "main"
+    }
+   ],
+   "menu": "Account > Integrations",
+   "documented": false,
+   "env": [
+    "AIRTABLE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "airtable",
+    "pyairtable"
+   ],
+   "files": []
+  },
+  {
+   "id": "zapier",
+   "name": "Zapier",
+   "domains": [
+    "zapier.com"
+   ],
+   "category": "work",
+   "criticality": 5,
+   "data": "every app you connected to it",
+   "pages": [
+    {
+     "what": "Connections",
+     "url": "https://zapier.com/app/assets/connections",
+     "id": "main"
+    }
+   ],
+   "menu": "Apps / Connections",
+   "documented": false,
+   "env": [
+    "ZAPIER"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "make",
+   "name": "Make",
+   "domains": [
+    "make.com"
+   ],
+   "category": "work",
+   "criticality": 5,
+   "data": "every app you connected to it",
+   "pages": [],
+   "menu": "Connections",
+   "documented": false,
+   "env": [
+    "MAKE_"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "n8n",
+   "name": "n8n",
+   "domains": [
+    "n8n.io",
+    "n8n.cloud"
+   ],
+   "category": "work",
+   "criticality": 5,
+   "data": "every app you connected to it",
+   "pages": [],
+   "menu": "Credentials",
+   "documented": false,
+   "env": [
+    "N8N"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "dropbox",
+   "name": "Dropbox",
+   "domains": [
+    "dropbox.com"
+   ],
+   "category": "files",
+   "criticality": 4,
+   "data": "files",
+   "pages": [
+    {
+     "what": "Connected apps",
+     "url": "https://www.dropbox.com/account/connected_apps",
+     "id": "main"
+    }
+   ],
+   "menu": "Settings > Apps",
+   "documented": false,
+   "env": [
+    "DROPBOX"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "dropbox"
+   ],
+   "files": []
+  },
+  {
+   "id": "box",
+   "name": "Box",
+   "domains": [
+    "box.com"
+   ],
+   "category": "files",
+   "criticality": 4,
+   "data": "files",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "BOX"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "box-node-sdk",
+    "boxsdk"
+   ],
+   "files": []
+  },
+  {
+   "id": "zoom",
+   "name": "Zoom",
+   "domains": [
+    "zoom.us",
+    "zoom.com"
+   ],
+   "category": "communication",
+   "criticality": 3,
+   "data": "meetings and recordings",
+   "pages": [
+    {
+     "what": "Installed apps",
+     "url": "https://marketplace.zoom.us/user/installed",
+     "id": "main"
+    }
+   ],
+   "menu": "App Marketplace > Manage > Added apps",
+   "documented": false,
+   "env": [
+    "ZOOM"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "intercom",
+   "name": "Intercom",
+   "domains": [
+    "intercom.com"
+   ],
+   "category": "work",
+   "criticality": 4,
+   "data": "customer conversations",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "INTERCOM"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "intercom-client",
+    "@intercom/"
+   ],
+   "files": []
+  },
+  {
+   "id": "hubspot",
+   "name": "HubSpot",
+   "domains": [
+    "hubspot.com"
+   ],
+   "category": "work",
+   "criticality": 4,
+   "data": "customer records",
+   "pages": [],
+   "menu": "Settings > Connected apps",
+   "documented": false,
+   "env": [
+    "HUBSPOT"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@hubspot/",
+    "hubspot-api-client"
+   ],
+   "files": []
+  },
+  {
+   "id": "salesforce",
+   "name": "Salesforce",
+   "domains": [
+    "salesforce.com",
+    "force.com"
+   ],
+   "category": "work",
+   "criticality": 5,
+   "data": "customer records",
+   "pages": [],
+   "menu": "Settings > Connected Apps OAuth Usage",
+   "documented": false,
+   "env": [
+    "SALESFORCE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "jsforce",
+    "simple-salesforce"
+   ],
+   "files": []
+  },
+  {
+   "id": "sendgrid",
+   "name": "SendGrid",
+   "domains": [
+    "sendgrid.com",
+    "sendgrid.net"
+   ],
+   "category": "communication",
+   "criticality": 4,
+   "data": "sending email as your domain",
+   "pages": [],
+   "menu": "Settings > API Keys",
+   "documented": false,
+   "env": [
+    "SENDGRID"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@sendgrid/",
+    "sendgrid"
+   ],
+   "files": []
+  },
+  {
+   "id": "resend",
+   "name": "Resend",
+   "domains": [
+    "resend.com"
+   ],
+   "category": "communication",
+   "criticality": 4,
+   "data": "sending email as your domain",
+   "pages": [
+    {
+     "what": "API keys",
+     "url": "https://resend.com/api-keys",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "RESEND"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "resend"
+   ],
+   "files": []
+  },
+  {
+   "id": "mailgun",
+   "name": "Mailgun",
+   "domains": [
+    "mailgun.com"
+   ],
+   "category": "communication",
+   "criticality": 4,
+   "data": "sending email as your domain",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "MAILGUN"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "mailgun.js",
+    "mailgun-js",
+    "mailgun"
+   ],
+   "files": []
+  },
+  {
+   "id": "twilio",
+   "name": "Twilio",
+   "domains": [
+    "twilio.com"
+   ],
+   "category": "communication",
+   "criticality": 4,
+   "data": "sending texts and calls as you",
+   "pages": [],
+   "menu": "Account > API keys",
+   "documented": false,
+   "env": [
+    "TWILIO"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "twilio"
+   ],
+   "files": []
+  },
+  {
+   "id": "clerk",
+   "name": "Clerk",
+   "domains": [
+    "clerk.com",
+    "clerk.dev"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your users' accounts",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "CLERK"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@clerk/"
+   ],
+   "files": []
+  },
+  {
+   "id": "auth0",
+   "name": "Auth0",
+   "domains": [
+    "auth0.com"
+   ],
+   "category": "data",
+   "criticality": 5,
+   "data": "your users' accounts",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "AUTH0"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "auth0",
+    "@auth0/",
+    "auth0-python"
+   ],
+   "files": []
+  },
+  {
+   "id": "clay",
+   "name": "Clay",
+   "domains": [
+    "clay.com"
+   ],
+   "category": "work",
+   "criticality": 3,
+   "data": "prospect and contact data",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "CLAY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "canva",
+   "name": "Canva",
+   "domains": [
+    "canva.com"
+   ],
+   "category": "work",
+   "criticality": 2,
+   "data": "designs",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "CANVA"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "medium",
+   "name": "Medium",
+   "domains": [
+    "medium.com"
+   ],
+   "category": "social",
+   "criticality": 2,
+   "data": "posts",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "MEDIUM"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "reddit",
+   "name": "Reddit",
+   "domains": [
+    "reddit.com"
+   ],
+   "category": "social",
+   "criticality": 2,
+   "data": "posts and messages",
+   "pages": [
+    {
+     "what": "Authorized apps",
+     "url": "https://www.reddit.com/prefs/apps",
+     "id": "main"
+    }
+   ],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "REDDIT"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "instagram",
+   "name": "Instagram",
+   "domains": [
+    "instagram.com"
+   ],
+   "category": "social",
+   "criticality": 3,
+   "data": "posts and messages",
+   "pages": [],
+   "menu": "Settings > App and website permissions > Apps and websites",
+   "documented": false,
+   "env": [
+    "INSTAGRAM"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "tiktok",
+   "name": "TikTok",
+   "domains": [
+    "tiktok.com"
+   ],
+   "category": "social",
+   "criticality": 2,
+   "data": "videos and messages",
+   "pages": [],
+   "menu": "Settings > Security & permissions > Manage app permissions",
+   "documented": false,
+   "env": [
+    "TIKTOK"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "spotify",
+   "name": "Spotify",
+   "domains": [
+    "spotify.com"
+   ],
+   "category": "media",
+   "criticality": 1,
+   "data": "listening history",
+   "pages": [
+    {
+     "what": "Connected apps",
+     "url": "https://www.spotify.com/account/apps/",
+     "id": "main"
+    }
+   ],
+   "menu": "Account > Manage apps",
+   "documented": false,
+   "env": [
+    "SPOTIFY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "producthunt",
+   "name": "Product Hunt",
+   "domains": [
+    "producthunt.com"
+   ],
+   "category": "social",
+   "criticality": 1,
+   "data": "profile",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "PRODUCTHUNT"
+   ],
+   "aliases": [
+    "product hunt"
+   ],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "udemy",
+   "name": "Udemy",
+   "domains": [
+    "udemy.com"
+   ],
+   "category": "education",
+   "criticality": 2,
+   "data": "courses and payouts",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "UDEMY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "1password",
+   "name": "1Password",
+   "domains": [
+    "1password.com",
+    "1password.jp"
+   ],
+   "category": "passwords",
+   "criticality": 5,
+   "data": "every password you own",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "OP_"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@1password/"
+   ],
+   "files": []
+  },
+  {
+   "id": "bitwarden",
+   "name": "Bitwarden",
+   "domains": [
+    "bitwarden.com"
+   ],
+   "category": "passwords",
+   "criticality": 5,
+   "data": "every password you own",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "BW_"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "ngrok",
+   "name": "ngrok",
+   "domains": [
+    "ngrok.com"
+   ],
+   "category": "cloud",
+   "criticality": 3,
+   "data": "tunnels into your computer",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "NGROK"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "ngrok",
+    "@ngrok/",
+    "pyngrok"
+   ],
+   "files": []
+  },
+  {
+   "id": "shopify",
+   "name": "Shopify",
+   "domains": [
+    "shopify.com",
+    "myshopify.com"
+   ],
+   "category": "money",
+   "criticality": 5,
+   "data": "store, orders and customers",
+   "pages": [],
+   "menu": "Settings > Apps and sales channels",
+   "documented": false,
+   "env": [
+    "SHOPIFY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@shopify/",
+    "shopifyapi"
+   ],
+   "files": []
+  },
+  {
+   "id": "expo",
+   "name": "Expo",
+   "domains": [
+    "expo.dev"
+   ],
+   "category": "code",
+   "criticality": 4,
+   "data": "app builds and signing keys",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "EXPO"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "eas-cli",
+    "expo"
+   ],
+   "files": [
+    "eas.json"
+   ]
+  },
+  {
+   "id": "openrouter",
+   "name": "OpenRouter",
+   "domains": [
+    "openrouter.ai"
+   ],
+   "category": "ai",
+   "criticality": 3,
+   "data": "API spend across many AI models",
+   "pages": [],
+   "menu": "Settings > Keys",
+   "documented": false,
+   "env": [
+    "OPENROUTER"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@openrouter/"
+   ],
+   "files": []
+  },
+  {
+   "id": "exa",
+   "name": "Exa",
+   "domains": [
+    "exa.ai"
+   ],
+   "category": "ai",
+   "criticality": 2,
+   "data": "API spend",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "EXA"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "exa-js",
+    "exa-py"
+   ],
+   "files": []
+  },
+  {
+   "id": "e2b",
+   "name": "E2B",
+   "domains": [
+    "e2b.dev"
+   ],
+   "category": "ai",
+   "criticality": 3,
+   "data": "code sandboxes and API spend",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "E2B"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "e2b",
+    "@e2b/",
+    "e2b-code-interpreter"
+   ],
+   "files": []
+  },
+  {
+   "id": "langfuse",
+   "name": "Langfuse",
+   "domains": [
+    "langfuse.com"
+   ],
+   "category": "monitoring",
+   "criticality": 3,
+   "data": "AI prompts and traces, which often contain user data",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "LANGFUSE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "langfuse",
+    "@langfuse/"
+   ],
+   "files": []
+  },
+  {
+   "id": "browserbase",
+   "name": "Browserbase",
+   "domains": [
+    "browserbase.com"
+   ],
+   "category": "ai",
+   "criticality": 3,
+   "data": "remote browser sessions and API spend",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "BROWSERBASE"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@browserbasehq/",
+    "browserbase"
+   ],
+   "files": []
+  },
+  {
+   "id": "hunter",
+   "name": "Hunter",
+   "domains": [
+    "hunter.io"
+   ],
+   "category": "work",
+   "criticality": 2,
+   "data": "contact lookups",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "HUNTER"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "instantly",
+   "name": "Instantly",
+   "domains": [
+    "instantly.ai"
+   ],
+   "category": "work",
+   "criticality": 4,
+   "data": "email outreach sent from your mailboxes",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "INSTANTLY"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "pdl",
+   "name": "People Data Labs",
+   "domains": [
+    "peopledatalabs.com"
+   ],
+   "category": "work",
+   "criticality": 2,
+   "data": "contact lookups",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "PDL",
+    "PEOPLEDATALABS"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "peopledatalabs"
+   ],
+   "files": []
+  },
+  {
+   "id": "lovable",
+   "name": "Lovable",
+   "domains": [
+    "lovable.dev"
+   ],
+   "category": "ai",
+   "criticality": 4,
+   "data": "apps you built and the repositories connected to them",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "LOVABLE"
+   ],
+   "aliases": [
+    "lovable dev"
+   ],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [],
+   "files": []
+  },
+  {
+   "id": "builder",
+   "name": "Builder.io",
+   "domains": [
+    "builder.io"
+   ],
+   "category": "work",
+   "criticality": 3,
+   "data": "site content and connected repositories",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "BUILDER_IO",
+    "BUILDERIO"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "@builder.io/"
+   ],
+   "files": []
+  },
+  {
+   "id": "codecov",
+   "name": "Codecov",
+   "domains": [
+    "codecov.io"
+   ],
+   "category": "code",
+   "criticality": 2,
+   "data": "coverage reports",
+   "pages": [],
+   "menu": "",
+   "documented": false,
+   "env": [
+    "CODECOV"
+   ],
+   "aliases": [],
+   "sign_in_provider": false,
+   "inbox": null,
+   "scopes": [],
+   "security_log": null,
+   "watch": [],
+   "watch_menu": "",
+   "packages": [
+    "codecov"
+   ],
+   "files": [
+    "codecov.yml",
+    ".codecov.yml"
+   ]
+  }
+ ]
+}
