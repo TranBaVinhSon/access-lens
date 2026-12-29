@@ -22,7 +22,7 @@ missed = []
 
 def step(script, args, show=None, optional=False):
     r = subprocess.run([sys.executable, str(HERE / script)] + args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-    if r.returncode and optional and "STOPPED:" not in r.stdout:
+    if r.returncode and optional and "STOPPED: possible secret" not in r.stdout:
         missed.append(script)
         return print("%-18s FAILED. Output withheld. Going on without it." % script)
     if r.returncode:

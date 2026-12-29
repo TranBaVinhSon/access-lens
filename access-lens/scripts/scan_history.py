@@ -161,7 +161,8 @@ def main():
     left_out = {(site(x) or x).lower().lstrip(".") for x in a.exclude_site}
     ours = lambda dom: bool(dom) and not any(dom == s or dom.endswith("." + s) for s in left_out)
     if a.db:
-        a.db = os.path.realpath(a.db)                        # read and remember the same file, however the path was written
+        # Read and remember the same file, however its folder was written. Its own name tells which browser it is from.
+        a.db = os.path.join(os.path.realpath(os.path.dirname(a.db)), os.path.basename(a.db))
         dbs = [("file", a.db, "firefox" if a.db.endswith("places.sqlite") else "safari" if a.db.endswith("History.db") else "chromium")]
     else:
         dbs = [(n, f, k) for k, group in (("chromium", CHROMIUM), ("firefox", FIREFOX), ("safari", SAFARI)) for n, p in group for f in glob.glob(str(HOME / p))]

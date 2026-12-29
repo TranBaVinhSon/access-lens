@@ -378,9 +378,15 @@ def main():
                 (h / "deep/er").mkdir(parents=True); (h / "deep/History").write_bytes(readable); (h / "jump").symlink_to(h / "deep/er")
                 run("scan_history.py", "--db", str(h / "jump") + "/../History", **scoped)
                 check("the profile that was read is the one that is remembered", state("config.json")["runs"]["scan_history"]["db"] == str(h / "deep/History"), state("config.json"))
+                with sqlite3.connect(str(h / "backup.sqlite")) as con:
+                    con.execute("CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT, last_visit_date INTEGER, visit_count INTEGER)")
+                con.close()
+                (h / "places.sqlite").symlink_to(h / "backup.sqlite")
+                c, o = run("scan_history.py", "--db", str(h / "places.sqlite"), **scoped)
+                check("a linked Firefox history is still read as Firefox", c == 0 and "Read 1 history" in o, o)
             run("scan_history.py", "--db", str(history), **scoped); run("scan_local.py", **scoped)
 
-            here = state("map.json")["nodes"][0]["id"]
+            here = next(n["id"] for n in state("map.json")["nodes"] if n["type"] in ("service", "account"))
             put(private, "breaches.json", json.dumps(dict(checked="2026-01-01", total=2, hits=[dict(node=n, title=t, date="2020-01-01", data=[]) for n, t in ((here, "StillHere"), ("left-out.example", "LeftOut"))])))
             run("build_map.py", **scoped)
             check("a breach of a service that left the map is not shown", [x["title"] for x in state("map.json")["breaches"]["hits"]] == ["StillHere"])
@@ -392,8 +398,11 @@ def main():
             before_draft = sorted((private / "history").glob("*.json"))
             for x in before_draft:
                 x.rename(x.with_suffix(".kept"))
+            earlier = [put(private, "history/2001-01-%02d.json" % d, "{}") for d in range(1, 15)]
             run("build_map.py", "--draft", **scoped)
-            check("a draft map is not saved as a check", not list((private / "history").glob("*.json")))
+            check("a draft map neither saves nor removes a check", sorted((private / "history").glob("*.json")) == earlier)
+            for x in earlier:
+                x.unlink()
             for x in before_draft:
                 x.with_suffix(".kept").rename(x)
 
@@ -724,12 +733,14 @@ def main():
         with patch.object(recheck.subprocess, "run") as ran, contextlib.redirect_stdout(io.StringIO()):
             ran.return_value = subprocess.CompletedProcess([], 1, "Could not download the list")
             recheck.step("check_breaches.py", [], 0, True)
+            ran.return_value = subprocess.CompletedProcess([], 1, "STOPPED: JSONDecodeError. Private error details withheld.")      # a sign-in page of a public network, say
+            recheck.step("check_2fa.py", [], 0, True)
             ran.return_value = subprocess.CompletedProcess([], 1, "STOPPED: possible secret in command output.")
             try:
                 recheck.step("check_breaches.py", [], 0, True); halted = False
             except SystemExit:
                 halted = True
-        check("a recheck goes on without a list, but halts when output was withheld", halted and recheck.missed == ["check_breaches.py"])
+        check("a recheck goes on without a list, but halts when output was withheld", halted and recheck.missed == ["check_breaches.py", "check_2fa.py"])
 
         # ---- any agent: a second home folder, with many of them in it
         want, was = agents_home(many), snapshot(many, many / ".access-lens")

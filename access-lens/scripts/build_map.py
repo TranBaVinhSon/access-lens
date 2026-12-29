@@ -976,7 +976,7 @@ def site_icons():
 def breaches():
     """The saved breach matches, without those for services that are no longer on the map."""
     b, bare = load("breaches.json", None), lambda nid: nid.split(":")[0] if nid.split(":")[0] in CAT.services else nid      # a second account adds ":name" to the id
-    here = {bare(n) for n in nodes}
+    here = {bare(k) for k, n in nodes.items() if n.get("type") in ("service", "account")}
     return b and dict(b, hits=[h for h in b.get("hits", []) if bare(str(h.get("node"))) in here])
 
 
@@ -1041,8 +1041,8 @@ def compare(now_facts, draft=False):
     scope = hashlib.sha256(json.dumps([RUNS.get("scan_local"), browser], sort_keys=True).encode()).hexdigest()
     if not draft:
         safe_write(hist / (today + ".json"), json.dumps(dict(date=today, scope=scope, sources=srcs, facts=now_facts), ensure_ascii=False))
-    for p in old[:-12]:
-        p.unlink()
+        for p in old[:-12]:
+            p.unlink()
     if not base or base.get("scope") != scope:
         return dict(since=None, first=True, added=[], removed=[])
     was, known = base.get("facts", {}), set(base.get("sources", []))
