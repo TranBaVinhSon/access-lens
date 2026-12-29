@@ -1,4 +1,6 @@
-# Reading settings pages
+# Reviewing personal account settings
+
+The user reviews pages privately. Use this guide to explain what they should check and to interpret the limited metadata they approve. Never request a screenshot or read a signed-in page with an agent tool.
 
 `python3 scripts/add_page.py --list` prints each page's short name, address and menu path. `python3 scripts/pages.py open <service> <page>` opens one. Addresses change. If one fails, follow the menu path or the provider's help page; don't guess other addresses. Confirm the domain is the provider's own before the user signs in.
 
@@ -31,8 +33,8 @@ Leave it off for routine sign-ins from their usual city and devices. If you can'
 
 ## How the account itself is protected
 Google `sign-in` and GitHub `sign-in` show whether a second step is on, and which kinds. Save one `account` item:
-`{"kind": "account", "mfa": true, "mfa_kinds": ["passkey", "app"], "detail": "recovery phone ends 12, recovery email ...@gmail.com"}`.
-Kinds are `passkey`, `key` (security key), `app` (authenticator), `prompt` (tap on phone) and `sms`. While there, look at the recovery email and phone: an old address or number the user no longer controls is a way in, so tell them. Never record backup codes.
+`{"kind": "account", "mfa": true, "mfa_kinds": ["passkey", "app"]}`.
+Kinds are `passkey`, `key` (security key), `app` (authenticator), `prompt` (tap on phone) and `sms`. While there, ask the user to check their own recovery email and phone: an old address or number the user no longer controls is a way in, so tell them. Never record backup codes.
 
 ## Google
 One page, several kinds of connection. Use the filters, because they mean different things:
@@ -62,11 +64,11 @@ Personal accounts: the consent page. Work or school accounts are the employer's;
 Same idea. For Slack, the apps page shows what is installed in a workspace, which may belong to an employer. Ask first.
 
 ## LINE and Yahoo! JAPAN
-Common in Japan and easy to forget. LINE's list is only in the phone app, so ask for a screenshot.
+Common in Japan and easy to forget. LINE's list is only in the phone app, so ask for reviewed app names and permissions only.
 
 ## Services that hold other keys
 These turn a small breach into a large one, so read them early if the user has them. Save `stored_secret` items with names only, plus `connected_to` for each linked account:
-- Vercel, Netlify, Railway, Heroku: environment variable **names**. With their command-line tools, use the list command that shows names, and never the pull or reveal command.
+- Vercel, Netlify, Railway, Heroku: environment variable **names**. Ask the user to verify names privately. Never use pull or reveal commands.
 - Zapier, Make, n8n: connected accounts.
 - Claude, ChatGPT and other assistants: connectors. They often reach mail, files, chat and code at once.
-- GitHub Actions secrets are covered by `collect_cli.py --deep`.
+- GitHub Actions secrets are covered by `collect_cli.py --only github --deep` after approval.

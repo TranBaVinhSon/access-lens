@@ -1,6 +1,6 @@
 # Access lens
 
-Access lens is a skill for AI agents that maps every app, sign-in, and stored key that can reach your accounts. It shows what an attacker reaches if one of those services is breached, and it lists what to fix first.
+Access lens is a skill for AI agents that maps connections and stored credentials for your personal accounts. It shows what an attacker reaches if one of those services is breached, and it lists what to fix first.
 
 The skill answers three questions for a person who has no security team:
 
@@ -8,7 +8,11 @@ The skill answers three questions for a person who has no security team:
 - Did anything already happen that wasn't me?
 - What do I fix first?
 
-The result is one offline HTML report in `~/.access-lens/` on your computer. Use the skill for your own accounts and your own computer only.
+The result is one offline HTML report in `~/.access-lens/` on your computer. Use it on your personal computer for your own accounts. Leave company systems to your security team.
+
+**Before you scan**
+
+Access Lens has no backend of its own. A hosted AI provider can still receive command results, including service names, email addresses, permissions, file paths and recent activity. The scripts block recognized secrets before returning output. No filter can recognize every password, token or key. Keep credentials, screenshots and full settings pages out of chat.
 
 It works with any AI agent that can run commands on your computer, such as Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, or Goose. It follows the open [Agent Skills](https://agentskills.io) format, and the scripts are plain Python with no tie to any one agent. It also checks the AI agents it knows on your computer, not only the one that runs it.
 
@@ -55,7 +59,7 @@ Any agent that can read a file and run a command will do. Start with this reques
 
 ### If your agent runs in a sandbox
 
-Some agents, such as Codex, keep commands from writing outside your project or from using the network. The skill needs to read your home folder and write to `~/.access-lens`, and a few optional steps need the network. Your agent asks you for this when it gets there. Allow it for these commands only. In a container or a cloud session the skill sees the files there, not yours, so run it on your own computer.
+Some agents, such as Codex, keep commands from writing outside your project or from using the network. Allow read access to the sources you select and write access to `~/.access-lens`. Some optional checks need network access. Your agent asks you for this when it gets there. Allow it for these commands only. In a container or a cloud session the skill sees the files there, not yours, so run it on your own computer.
 
 ## Ask your agent
 
@@ -68,7 +72,7 @@ Ask in your own words. Each of these requests starts the skill:
 - "Which of my accounts have no two-factor?"
 - "Set up a daily security check."
 
-Before your agent scans anything, it asks which project folders it may scan and which folders and sites belong to an employer. Employer folders and sites stay out of the scan. It then runs the scripts, reads your account settings pages in your own browser, and opens the report. If it has no tool for your browser, it opens each page for you and asks you to copy the text.
+The agent should explain which sources it needs and wait for your approval. A GitHub check can use just GitHub. For private settings pages, review the page yourself and share only the relevant app names, permissions and dates.
 
 ## Read the report
 
@@ -82,37 +86,43 @@ Before your agent scans anything, it asks which project folders it may scan and 
 | What if | The services that an attacker gets into, and the services at risk, if one service is breached |
 | Changes | What is new since the last check, what you removed, and known breaches of services you use |
 
-## What the skill reads
+## Choose what to inspect
 
-- Project folders that you name. The scripts find `.env` files, package lists, and deploy configs.
-- The settings of the AI agents on your computer. The scripts list what each agent connects to and which keys sit in its settings. They read past conversations only if you ask for `--agent-logs`.
-- Browser history, only after you say yes. The scripts keep the sign-ins with Google and other accounts, with the site, the permissions, and the dates. They drop every other address.
-- The sites that your browser has a saved login for, only after you say yes. The scripts read the site, the username, and the date. They never read the passwords.
-- The `gh`, `aws`, `gcloud`, and `npm` tools. The scripts use the logins that those tools already have, with read-only commands.
-- The 1Password command-line tool, only after you say yes. It lists login names and sites, never passwords.
-- Account settings pages that only you can open, such as the connected apps and the security log. Your agent reads them in your own browser, where you are already signed in.
-- Your mail, only if you connected a mail tool to your agent. It searches for security notices and sign-up mails by sender, subject, and date. It does not open the messages.
+The following options are independent. The agent asks for consent in conversation. Running a script yourself starts that check immediately.
 
-## What stays on your computer
+| Scope | What the script reads |
+|---|---|
+| Project only | `scan_local.py --projects-only --projects ~/code/shop` checks that project for credential files, dependencies, build workflows and agent settings. |
+| Personal computer | `scan_local.py` reads known credential stores, SSH keys, startup files, environment variables, AI settings and extensions. Add `--projects` to include folders. Use `--exclude` for specific paths. |
+| Private histories | `--shell-history` and `--agent-logs` separately enable command history and AI transcripts. |
+| Browser history | `scan_history.py --db FILE` checks one profile. Without `--db`, it checks all supported profiles. Use `--exclude-site` to filter domains. Keep work profiles out. |
+| Saved logins | `scan_history.py --logins` adds sites, emails and dates to the history check. The Chromium query omits the password column. A temporary copy can include the full database. |
 
-- Secret values never leave your computer. The scripts read key files and report only names, places, and types. Your agent is told not to open those files.
-- Service names, account emails, permissions, and file paths do pass through your conversation with your agent, and so reach the company that runs its model. With a model that runs on your own computer, they stay there.
-- The skill stores no logins and no tokens. You sign in yourself. Your agent never types a password or a code.
-- Three optional checks download whole public lists and match them on your computer, so no one learns which services you have. The lists come from Have I Been Pwned, 2FA Directory, and JustDeleteMe.
-- `access-lens/scripts/fetch_icons.py` asks each site for its icon once, and it asks a public icon service about well-known services. It sends only site names, but someone who watches the network can see which sites it contacted. Run it with `--offline` to use only the icons that your browser already stored.
-- The map would help an attacker. Keep `~/.access-lens` out of repositories, shared folders, and cloud notes. `rm -r ~/.access-lens` removes every trace.
+For a separate audit, set `ACCESS_LENS_OUT` to a fresh private directory under `~/.access-lens/` for every command. The map combines earlier observations in the selected directory. Changing folder or history options starts a new comparison baseline. Old files remain on disk.
+
+## Network requests
+
+| Command | What goes over the network |
+|---|---|
+| `collect_cli.py --only github` | The selected provider receives authenticated requests. Other choices are `aws`, `gcloud`, `npm` and `1password`. GitHub can include organizations. AWS and Google Cloud can include multiple accounts. |
+| `collect_cli.py` | Checks GitHub, AWS, Google Cloud and npm using existing sign-ins. Add `--deep` for repository details or `--1password` for 1Password login metadata. |
+| `check_breaches.py`, `check_2fa.py`, `check_close.py` | Download public lists from Have I Been Pwned, 2FA Directory and JustDeleteMe on GitHub. Each host sees your request. The scripts match sites locally. |
+| `fetch_icons.py` | Uses browser icon caches by default. With `--online`, sites, redirects, linked icon hosts and DuckDuckGo can learn your network address and sites of interest. Add `--no-lookup` to skip DuckDuckGo. Skip the command for letters. |
+| `recheck.py` | Repeats saved local scans, including approved histories. Add `--cli` for the last account collection or `--online` for public lists. Scheduled icon refreshes use only local caches. If a public list can't be refreshed, the result says it is incomplete. |
+
+Opening a provider page also contacts that provider. The HTML report can open offline. Keep it, the JSON files, any copied excerpts and scheduled logs private. Deleting local files does not clear agent transcripts, provider records or backups.
 
 ## What the skill changes
 
-Scans change nothing. The skill removes an app's access or an unused key only when your own message names the item. Your agent shows the plan first and waits for your yes, one item at a time.
+Scans write local results. The skill changes a key or a file only when your own message names the item. Your agent shows the plan first and waits for your yes, one item at a time.
 
 `access-lens/scripts/fix.py` is the only script that changes anything outside `~/.access-lens`. It can make a file private, turn off an AWS key, delete a GitHub deploy key, and delete a GitHub SSH key.
 
-To remove an app's access to Google or GitHub, your agent opens the provider's own page in your browser and presses the one control that the plan names, or tells you what to press. If the page asks for a password or a code, you type it. When you close an account, you make the last click.
+For actions on Google or GitHub settings pages, the agent explains the steps. You review the target, remove access and check the result in your own browser. If the page asks for a password or a code, you type it. When you close an account, you make the last click.
 
 ## Check the scripts yourself
 
-The scripts see every key on your computer, so read them before you run them. The self-test checks the safety promises on a fake home folder, with stand-in `gh` and `aws` commands. It touches nothing of yours.
+Review the scripts before you run them. The self-test uses fake credentials, temporary home folders and stand-in account commands to check filtering and map behavior.
 
 ```bash
 python3 access-lens/scripts/selftest.py

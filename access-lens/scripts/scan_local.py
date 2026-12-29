@@ -3,10 +3,12 @@
 
   python3 scan_local.py                              known credential files, SSH, shell files, AI tools, editor extensions
   python3 scan_local.py --projects ~/code ~/side     also .env files, MCP configs and auto-run hooks in those folders
+  python3 scan_local.py --projects-only --projects ~/code    just this project tree, no home-wide checks
   python3 scan_local.py --exclude ~/work             skip a folder (repeatable; also applies to known locations)
+  python3 scan_local.py --shell-history              also check command history for known credential patterns
   python3 scan_local.py --agent-logs                 also look for secrets left in AI agent transcripts (slow)
 
-Prints a summary with no secret values and saves it to ~/.access-lens/observed/local.json.
+Prints a filtered summary and saves the local inventory to ~/.access-lens/observed/local.json.
 """
 import argparse, base64, configparser, glob, hashlib, json, os, platform, re, subprocess, sys
 from pathlib import Path
@@ -94,11 +96,14 @@ OWN_APP = re.compile(r"(?i)((^|_)(jwt|nextauth|session|cookie|csrf|encryption|si
 PLACEHOLDER = re.compile(r"(?i)^(|true|false|null|none|\d+|x{3,}.*|\*+|\.{3,}|<.*>|\$\{?.*|\{(env|file):.*|op://.*|your[-_ ]?.*|change[-_]?me.*|example.*|dummy.*|test|todo|replace.*|placeholder.*|sk-\.\.\..*)$")
 
 items, notes, excluded, settings_read = [], [], [], set()
+linked = {"folders": [], "files": 0}            # links are not followed out of a project, so say what that left out
 
 
 def skip(p):
+    if not excluded:
+        return False
     p = os.path.abspath(str(p))
-    return any(p == e or p.startswith(e + os.sep) for e in excluded)
+    return any(path == e or path.startswith(os.path.join(e, "")) for path in (p, os.path.realpath(p)) for e in excluded)
 
 
 def credential(path, service, label, level, value=None, locked=False, name=None, where="file", **extra):
@@ -192,7 +197,8 @@ def ssh():
         return
     hosts = {}
     cur = []
-    for line in (read_text(d / "config") or "").splitlines():
+    config = None if skip(d / "config") else read_text(d / "config")
+    for line in (config or "").splitlines():
         m = re.match(r"\s*(Host|HostName|IdentityFile)\s+(.+)", line, re.I)
         if not m:
             continue
@@ -209,7 +215,7 @@ def ssh():
         BLOCKED.append("~/.ssh")
         return
     for f in files:
-        if not f.is_file() or f.suffix == ".pub":
+        if skip(f) or not f.is_file() or f.suffix == ".pub":
             continue
         text = read_text(f, 100_000) or ""
         if "PRIVATE KEY-----" not in text[:200]:
@@ -224,7 +230,8 @@ def ssh():
                 locked = raw[19:19 + n] != b"none"
             except (IndexError, ValueError):
                 pass
-        pub = read_text(str(f) + ".pub") or ""
+        public_file = str(f) + ".pub"
+        pub = "" if skip(public_file) else read_text(public_file) or ""
         pf = None
         if len(pub.split()) >= 2:
             pf = hashlib.sha256(pub.split()[1].encode()).hexdigest()[:16]   # public half only
@@ -265,18 +272,21 @@ def env_lines(path, text, where, project=None, tracked=None):
         credential(path, svc, var, level, val, guess=None if svc else guess_service(var), **extra)
 
 
-def shell():
+def shell(history):
     for rel in SHELL:
         p = HOME / rel
         if p.is_file() and not skip(p):
             env_lines(p, read_text(p) or "", "shell startup file")
+    if not history:
+        return
     for rel in HISTORY:
         p = HOME / rel
         if not p.is_file() or skip(p):
             continue
         found = {}
+        text = read_text(p, 50_000_000) or ""
         for rx, svc, label, level in TOKENS:
-            for v in set(rx.findall(read_text(p, 50_000_000) or "")):
+            for v in set(rx.findall(text)):
                 if svc and level != "identity":
                     found.setdefault((svc, label, level), set()).add(v)
         for (svc, label, level), vals in found.items():
@@ -290,6 +300,44 @@ def running_env():
         remember(os.environ[k])
     if names:
         notes.append("Secret-looking variables set in this terminal: " + ", ".join(names))
+
+
+def mcp_package(cmd, args):
+    """Read only the package position. An unknown option may consume the next argument."""
+    if cmd == "docker":
+        if not args or args[0] != "run":
+            return None, None
+        rest = iter(args[1:])
+        for arg in rest:
+            if arg in ("--rm", "-i", "-t", "-it", "-d", "--interactive", "--tty", "--detach", "--init", "--privileged", "--read-only", "-q", "--quiet"):
+                continue
+            if arg in ("-e", "--env", "--env-file", "-v", "--volume", "--mount", "--name", "--network", "--net", "--pull", "-p", "--publish", "-u", "--user",
+                       "-w", "--workdir", "--entrypoint", "--platform", "--add-host", "-l", "--label", "-m", "--memory", "--cpus", "--gpus"):
+                next(rest, None)
+                continue
+            if re.match(r"--[a-z][a-z-]*=", arg):                     # the value is attached, so the next argument is a new one
+                continue
+            match = re.fullmatch(r"([a-z0-9][a-z0-9._-]*(?::\d+)?(?:/[a-z0-9][a-z0-9._-]*)*(?::[\w.-]+)?)(@sha256:[0-9a-fA-F]{64})?", arg)
+            if match and not find_leaks(arg):
+                return match[1], bool(match[2])
+            break
+    elif cmd in ("npx", "bunx", "pnpx", "uvx", "pipx", "npm", "pnpm", "yarn"):
+        rest = iter(args)
+        for arg in rest:
+            if arg in ("-y", "--yes", "-q", "--quiet", "--no-install", "run", "exec", "dlx", "x", "--"):
+                continue
+            if arg in ("--from", "--spec", "--package") or arg == "-p" and cmd in ("npx", "npm"):
+                arg = next(rest, "")
+            elif arg.startswith(("--from=", "--spec=", "--package=")):
+                arg = arg.split("=", 1)[1]
+            elif cmd == "uvx" and arg in ("--python", "-p", "--with"):
+                next(rest, None)
+                continue
+            match = re.fullmatch(r"((?:@[\w.-]+/)?[\w][\w.-]*)(?:\[[\w,-]+\])?(?:(?:@|==)([\w.+-]+))?", arg)
+            if match and not find_leaks(arg):
+                return match[1], bool(match[2] and match[2][0].isdigit())
+            break
+    return None, None
 
 
 def mcp_servers(path, client, client_svc, project=None):
@@ -308,22 +356,11 @@ def mcp_servers(path, client, client_svc, project=None):
     if isinstance(data.get("env"), dict):
         env_lines(path, "\n".join("%s=%s" % kv for kv in data["env"].items()), "AI tool config", project)
     for name, sv in agents.servers(data, client, skip):
-        cmd, args, url, env, pkg, pinned = sv["cmd"], sv["args"], sv["url"], sv["env"], None, None
+        cmd, args, url, env = sv["cmd"], sv["args"], sv["url"], sv["env"]
         if not cmd and not url:
             continue                                 # built into the agent: nothing outside is involved
         host = host_of(url) if url else None
-        if cmd in ("npx", "bunx", "pnpx", "uvx", "pipx", "npm", "pnpm", "yarn"):
-            cand = [a for a in args if not a.startswith("-") and a not in ("run", "exec", "dlx", "x") and not a.startswith("http") and "=" not in a.split("==")[0]]
-            pkg = cand[0] if cand else None
-            if pkg:
-                pinned = bool(re.search(r"(.@\d[\w.\-+]*$|==\d)", pkg))
-                pkg = re.sub(r"(?<=.)@[^@/]*$|==.*$", "", pkg)
-                if find_leaks(pkg):
-                    pkg = None
-        elif cmd == "docker":
-            pkg = next((a for a in reversed(args) if "/" in a and not a.startswith(("-", "/", "http"))), None)
-            pinned = "@sha256:" in (pkg or "")
-            pkg = pkg and pkg.split("@")[0]
+        pkg, pinned = mcp_package(cmd, args)
         svc = CAT.find(name, host) or (CAT.find(domain=host) if host else None) or next((x for x in (CAT.from_env_name(k) for k in list(env) + sv["names"]) if x), None)
         safe = name if not find_leaks(name) else "(unnamed)"
         if sv["on"]:                                 # one that is switched off doesn't run, but a key left in it still works
@@ -351,8 +388,11 @@ def mcp_servers(path, client, client_svc, project=None):
 
 def extensions():
     for app, rel in agents.EXTENSIONS:
+        manifest = HOME / rel / "extensions" / "extensions.json"
+        if skip(manifest):
+            continue
         try:
-            data = json.loads(read_text(HOME / rel / "extensions" / "extensions.json") or "[]")
+            data = json.loads(read_text(manifest) or "[]")
         except ValueError:
             continue
         ids = sorted({(e.get("identifier") or {}).get("id") for e in data if isinstance(e, dict)} - {None})
@@ -363,6 +403,8 @@ def extensions():
     for app, pat in roots:
         found = {}
         for man in glob.glob(str(HOME / pat / "*" / "*" / "manifest.json")):
+            if skip(man):
+                continue
             try:
                 m = json.loads(read_text(man) or "{}")
             except ValueError:
@@ -376,6 +418,8 @@ def extensions():
             mm = re.match(r"__MSG_(\w+)__", name)
             if mm:
                 loc = Path(man).parent / "_locales" / str(m.get("default_locale") or "en") / "messages.json"
+                if skip(loc):
+                    continue
                 try:
                     msgs = {k.lower(): v for k, v in json.loads(read_text(loc) or "{}").items()}
                     name = msgs.get(mm.group(1).lower(), {}).get("message") or name
@@ -401,7 +445,10 @@ remotes, uses, actions, refs = {}, {}, {}, {}
 
 def git_remote(dp):
     """Which repository a project folder is a copy of. A token written into the address is reported like any other key."""
-    cfg = read_text(os.path.join(dp, ".git", "config"), 500_000) or ""
+    config = os.path.join(dp, ".git", "config")
+    if skip(config) or os.path.islink(os.path.dirname(config)) or os.path.islink(config):
+        return
+    cfg = read_text(config, 500_000) or ""
     for url in re.findall(r"(?m)^\s*url\s*=\s*(\S+)", cfg):
         m = re.match(r"^(?:https?|ssh|git)://(?:([^/@\s]+)@)?([^/:\s]+)(?::\d+)?/(.+?)(?:\.git)?/?$", url) or re.match(r"^(?:([^/@\s]+)@)?([^/:\s]+):(.+?)(?:\.git)?/?$", url)
         if not m:
@@ -469,6 +516,9 @@ def projects(roots):
     count = 0
     for root in roots:
         root = os.path.abspath(os.path.expanduser(root))
+        if os.path.islink(root):
+            linked["folders"].append(tilde(root))
+            continue
         if not os.path.isdir(root):
             notes.append("Project folder not found: " + tilde(root))
             continue
@@ -477,6 +527,9 @@ def projects(roots):
             if skip(dp):
                 dns[:] = []
                 continue
+            fns = [fn for fn in fns if not skip(os.path.join(dp, fn))]
+            linked["files"] += len([fn for fn in fns if fn.startswith(".env") and os.path.islink(os.path.join(dp, fn))])
+            fns = [fn for fn in fns if not os.path.islink(os.path.join(dp, fn))]
             if ".git" in dns:
                 gitroots.append(dp)
                 git_remote(dp)
@@ -537,25 +590,38 @@ def agent_logs():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--projects", nargs="*", default=[])
+    ap.add_argument("--projects-only", action="store_true")
     ap.add_argument("--exclude", action="append", default=[])
+    ap.add_argument("--shell-history", action="store_true")
     ap.add_argument("--agent-logs", action="store_true")
     a = ap.parse_args()
-    excluded.extend(os.path.abspath(os.path.expanduser(e)) for e in a.exclude)
-    scan_known(); ssh(); shell(); running_env()
-    for client, svc, rel in agents.each("mcp"):
-        p = HOME / rel
-        if p.is_file() and not skip(p):
-            mcp_servers(p, client, svc)
-    for rel in agents.ENV_FILES:
-        p = HOME / rel
-        if p.is_file() and not skip(p):
-            text = read_text(p) or ""
-            env_lines(p, re.sub(r"(?m)^([A-Za-z_]\w*)\s*:\s+", r"\1=", text) if rel.endswith(".yaml") else text, "file")
-    extensions()
+    if a.projects_only and (not a.projects or a.agent_logs or a.shell_history):
+        ap.error("--projects-only needs --projects and cannot include history or agent logs")
+    for entry in a.exclude:
+        path = os.path.abspath(os.path.expanduser(entry))
+        for candidate in (path, os.path.realpath(path)):
+            if candidate not in excluded:
+                excluded.append(candidate)
+    if not a.projects_only:
+        scan_known(); ssh(); shell(a.shell_history); running_env()
+        for client, svc, rel in agents.each("mcp"):
+            p = HOME / rel
+            if p.is_file() and not skip(p):
+                mcp_servers(p, client, svc)
+        for rel in agents.ENV_FILES:
+            p = HOME / rel
+            if p.is_file() and not skip(p):
+                text = read_text(p) or ""
+                env_lines(p, re.sub(r"(?m)^([A-Za-z_]\w*)\s*:\s+", r"\1=", text) if rel.endswith(".yaml") else text, "file")
+        extensions()
     if a.projects:
         projects(a.projects)
     if a.agent_logs:
         agent_logs()
+    if linked["folders"]:
+        notes.append("NOT SCANNED, the folder is a link: %s. Name the real folder instead" % ", ".join(linked["folders"]))
+    if linked["files"]:
+        notes.append("NOT READ: %d .env file(s) in projects that are links to other files" % linked["files"])
     if BLOCKED:
         gone = sorted(set(BLOCKED))
         notes.append("NOT READ, permission denied: %s%s. What they hold is unknown, not absent. An agent's sandbox can cause this" % (", ".join(gone[:6]), " and %d more" % (len(gone) - 6) if len(gone) > 6 else ""))
@@ -566,7 +632,7 @@ def main():
         k = json.dumps(it, sort_keys=True, default=str)
         if k not in uniq:
             uniq.add(k); out.append(it)
-    path = save_observation("local", dict(source="This computer", service="device", device=platform.node() or "this computer", method="local", complete=bool(a.projects),
+    path = save_observation("local", dict(source="This computer", service="device", device=platform.node() or "this computer", method="local", complete=bool(a.projects) and not linked["folders"],
                                           projects=[tilde(os.path.abspath(os.path.expanduser(p))) for p in a.projects], excluded=[tilde(e) for e in excluded], notes=notes, items=out))
     lines = ["Saved %s" % tilde(path)]
     allc = [i for i in out if i["kind"] == "credential"]
@@ -582,7 +648,7 @@ def main():
             n = CAT.services[c["service"]]["name"] if c["service"] else (c.get("guess") or "unknown")
             if n not in names:
                 names.append(n)
-        lines.append("  - %s: %s%s" % (pth, cs[0]["label"] if len(cs) == 1 else "%d keys" % len(cs), " (%s)" % ", ".join(names[:12]) + (" and more" if len(names) > 12 else "")))
+        lines.append("  - %s (%s)%s" % (pth, cs[0]["label"] if len(cs) == 1 else "%d keys" % len(cs), " " + ", ".join(names[:12]) + (" and more" if len(names) > 12 else "")))
     for k, t in (("mcp_server", "MCP servers"), ("auto_run", "auto-run hooks in projects"), ("code_runner", "extension sets"), ("browser_extensions", "browsers with all-site extensions")):
         n = [i for i in out if i["kind"] == k]
         if n:
@@ -591,11 +657,10 @@ def main():
     if not a.projects:
         found = [h for h in PROJECT_HINTS if (HOME / h).is_dir()]
         lines.append("Projects were not scanned. Likely folders: %s" % (", ".join("~/" + f for f in found) or "none found"))
-    remember_run("scan_local", dict(projects=[os.path.abspath(os.path.expanduser(x)) for x in a.projects], exclude=list(excluded), agent_logs=bool(a.agent_logs)))
-    text = "\n".join(lines)
-    leak = find_leaks(text)
-    print(text if not leak else "Summary withheld: it contained a secret value.")
+    remember_run("scan_local", dict(projects=[os.path.abspath(os.path.expanduser(x)) for x in a.projects], exclude=list(excluded),
+                                    projects_only=a.projects_only, agent_logs=a.agent_logs, shell_history=a.shell_history))
+    print("\n".join(lines))
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

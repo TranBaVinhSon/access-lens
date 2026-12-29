@@ -1,11 +1,5 @@
-"""Shared helpers: paths, redaction, the leak guard, and service lookup.
-
-Safety contract for every script in this folder:
-  * Secret VALUES are read only to classify them. They are never printed, logged or saved.
-  * Everything written to disk goes through safe_write(), which refuses to write if a secret is in it.
-  * No script changes, deletes or validates a credential, or sends one anywhere.
-"""
-import datetime, hashlib, hmac, json, os, re, secrets, stat, sys, tempfile
+"""Shared helpers for local files, credential detection, CLI output and service lookup."""
+import contextlib, datetime, hashlib, hmac, io, json, os, re, secrets, stat, sys, tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -66,6 +60,16 @@ TOKENS = [
 TOKENS = [(re.compile(p), s, l, a) for p, s, l, a in TOKENS]
 GENERIC = {r"\bsk-[A-Za-z0-9]{32,}"}          # prefixes many vendors share: trust the variable name over the pattern
 JWT = re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}")
+AUTH_VALUE = re.compile(r"(?i)\bbearer\s+\S+|https?://[^\s/?#@]+@")
+SECRET_LABEL = (r"password|passwd|passphrase|api[ _-]?key|access[ _-]?key|secret|token|authorization|cookie|otp|"
+                r"(?:backup|recovery|verification|one[ _-]?time)[ _-]?codes?|パスワード|認証コード|バックアップコード")
+ASSIGNMENT = re.compile(
+    rf"(?i)(?:^|[\s\"?&#_-])(?:{SECRET_LABEL})\s*[:=：](?!=)\s*\S|[?&#](?:code|sig|signature|key|session)=[^\s&]+"
+)
+FREE_TEXT_SECRET = re.compile(
+    rf"""(?im)(?:^|[\s"'_-])(?:{SECRET_LABEL})["']\s*[:=]\s*\S|^[ \t]*(?:{SECRET_LABEL})[ \t]*\r?\n\s*\S"""
+    rf"|--(?:[\w-]+-)?(?:{SECRET_LABEL})\s+\S|\b(?:otp|one.time code|verification code)\s+\d{{4,8}}\b"
+)
 
 LEVELS = {"identity": 0, "read": 1, "write": 2, "admin": 3, "full": 4}
 
@@ -94,7 +98,7 @@ def fingerprint(value):
     return hmac.new(_KEY, value.strip().encode("utf-8", "replace"), hashlib.sha256).hexdigest()[:10]
 
 
-def find_leaks(text):
+def find_leaks(text, *, free_text=False):
     """Describe secrets present in text, without repeating them."""
     hits = []
     for rx, _svc, label, _a in TOKENS:
@@ -102,9 +106,35 @@ def find_leaks(text):
             hits.append(label)
     if JWT.search(text):
         hits.append("signed token (JWT)")
+    if AUTH_VALUE.search(text) or ASSIGNMENT.search(text) or (free_text and FREE_TEXT_SECRET.search(text)):
+        hits.append("a possible password, code or credential")
     if any(v in text or json.dumps(v)[1:-1] in text for v in _SEEN):
         hits.append("a secret value read during this scan")
     return hits
+
+
+def run_cli(main):
+    """Check both channels before a tool can return any part of the response to a model."""
+    out, err = io.StringIO(), io.StringIO()
+    status = 0
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            main()
+        except SystemExit as e:
+            if isinstance(e.code, str):
+                print(e.code, file=err)
+                status = 1
+            else:
+                status = e.code or 0
+        except Exception as e:
+            # Input values and paths can appear in exception messages and tracebacks.
+            raise SystemExit("STOPPED: %s. Private error details withheld." % type(e).__name__) from None
+    if find_leaks(out.getvalue() + "\n" + err.getvalue(), free_text=True):
+        sys.exit("STOPPED: possible secret in command output. Output withheld. Do not retry with a file reader.")
+    sys.stdout.write(out.getvalue())
+    sys.stderr.write(err.getvalue())
+    if status:
+        sys.exit(status)
 
 
 def safe_write(path, text):
@@ -140,15 +170,19 @@ def not_the_real_computer():
     return None
 
 
-def remember_run(script, options):
-    """Keep the options of the last run (paths and flags only), so recheck.py can repeat it."""
+def saved_config():
     cfg = OUT / "config.json"
     try:
-        data = json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {}
+        return json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {}
     except ValueError:
-        data = {}
+        return {}
+
+
+def remember_run(script, options):
+    """Keep the options of the last run (paths and flags only), so recheck.py can repeat it."""
+    data = saved_config()
     data.setdefault("runs", {})[script] = options
-    safe_write(cfg, json.dumps(data, ensure_ascii=False, indent=1))
+    safe_write(OUT / "config.json", json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def save_observation(name, obs):

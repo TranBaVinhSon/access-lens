@@ -161,6 +161,8 @@ def main():
     left_out = {(site(x) or x).lower().lstrip(".") for x in a.exclude_site}
     ours = lambda dom: bool(dom) and not any(dom == s or dom.endswith("." + s) for s in left_out)
     if a.db:
+        # Read and remember the same file, however its folder was written. Its own name tells which browser it is from.
+        a.db = os.path.join(os.path.realpath(os.path.dirname(a.db)), os.path.basename(a.db))
         dbs = [("file", a.db, "firefox" if a.db.endswith("places.sqlite") else "safari" if a.db.endswith("History.db") else "chromium")]
     else:
         dbs = [(n, f, k) for k, group in (("chromium", CHROMIUM), ("firefox", FIREFOX), ("safari", SAFARI)) for n, p in group for f in glob.glob(str(HOME / p))]
@@ -177,7 +179,7 @@ def main():
             try:
                 for host, email, made, used, times in saved_logins(os.path.dirname(f), kind == "firefox"):
                     dom = site(host)
-                    if not ours(dom):
+                    if not ours(dom) or (email and not ours(email.rsplit("@", 1)[1].lower())):
                         continue
                     n += 1
                     e = accounts.setdefault(dom, dict(emails=[], made=None, used=None, times=0))
@@ -188,14 +190,11 @@ def main():
                     e["times"] += times
             except (OSError, sqlite3.Error) as x:
                 failed.append("%s saved logins (%s)" % (name, type(x).__name__))
-        items = []
+        logins = []
         for dom, e in sorted(accounts.items()):
             sid = CAT.find(domain=dom)
-            items.append(dict(kind="service", app=CAT.services[sid]["name"] if sid else dom, app_domain=dom, email=e["emails"][0] if e["emails"] else None, emails=e["emails"] or None,
+            logins.append(dict(kind="service", app=CAT.services[sid]["name"] if sid else dom, app_domain=dom, email=e["emails"][0] if e["emails"] else None, emails=e["emails"] or None,
                               password=True, granted_at=e["made"], last_used=e["used"], used=e["times"] or None))
-        save_observation("browser-logins", dict(source="Browser saved logins", service="device", method="local", complete=False,
-                                                notes=["Sites and email addresses only. The password column was not read."] + notes, items=items))
-        print("Saved logins: %d sites (%d entries). Passwords were not read." % (len(accounts), n))
 
     # ---- history
     found, usage, steps = {}, {}, {}
@@ -204,23 +203,22 @@ def main():
             for url, day, count in rows(f, kind):
                 if not url.startswith("http"):
                     continue
-                if "client_id" in url:
-                    r = parse(url)
-                    if r and not ours(r[1]):
-                        continue
-                    if r:
-                        e = found.setdefault((r[0], r[1]), dict(scopes=set(), day=None, cid=None))
-                        e["cid"] = r[3] or e["cid"]
-                        e["scopes"].update(r[2])
-                        e["day"] = max(filter(None, [e["day"], day]), default=None)
-                        continue
                 try:
                     u = urlparse(url)
+                    host = (u.hostname or "").lower()
+                    dom = site(host)
+                    if not ours(dom):
+                        continue
+                    r = parse(url) if "client_id" in url else None
                 except ValueError:
                     continue
-                host = (u.hostname or "").lower()
-                dom = site(host)
-                if not ours(dom):
+                if r:
+                    if not ours(r[1]):
+                        continue
+                    e = found.setdefault((r[0], r[1]), dict(scopes=set(), day=None, cid=None))
+                    e["cid"] = r[3] or e["cid"]
+                    e["scopes"].update(r[2])
+                    e["day"] = max(filter(None, [e["day"], day]), default=None)
                     continue
                 step = second_step(host, u.path or "")
                 if step:
@@ -236,6 +234,13 @@ def main():
                 e["visits"] += count
         except (OSError, sqlite3.Error) as x:
             failed.append("%s (%s)" % (name, "needs Full Disk Access" if kind == "safari" else type(x).__name__))
+    blind = [x for x in failed if " saved logins (" not in x]
+    if len(blind) == len(dbs):
+        sys.exit("No browser history could be read%s. What earlier scans found was kept." % (": " + ", ".join(blind) if blind else ""))
+    if a.logins:
+        save_observation("browser-logins", dict(source="Browser saved logins", service="device", method="local", complete=False,
+                                                notes=["Sites and email addresses only. The password column was not read."] + notes, items=logins))
+        print("Saved logins: %d sites (%d entries). Passwords were not read." % (len(accounts), n))
     per = {}
     for (prov, dest), e in found.items():
         sid = CAT.find(domain=dest)
@@ -262,9 +267,18 @@ def main():
     used = [i for i in items if i["kind"] == "service"]
     print("Services you use, by history: %d%s" % (len(used), " (%s)" % ", ".join(i["app"] for i in sorted(used, key=lambda i: -i["visits"])[:15]) if used else ""))
     print("A second sign-in step was seen on: %s" % (", ".join(sorted(i["app"] for i in items if i["kind"] == "second_step")) or "no site"))
-    remember_run("scan_history", dict(db=a.db, logins=bool(a.logins), exclude_site=sorted(left_out)))
-    print("Read %d history database(s)%s. Chrome keeps about 90 days, so older visits and sign-ins will be missing." % (len(dbs) - len([x for x in failed if "saved" not in x]), "; could not read " + ", ".join(failed) if failed else ""))
+    active = ["history-" + prov for prov in per]
+    if dbs:
+        active.append("browser-history")
+    if a.logins:
+        active.append("browser-logins")
+    options = dict(db=a.db, logins=a.logins, exclude_site=sorted(left_out))
+    last = saved_config().get("runs", {}).get("scan_history", {})
+    if failed and all(last.get(k) == v for k, v in options.items()):          # same sources, one unreadable today: keep what it held
+        active = sorted({*active, *last.get("active", [])})
+    remember_run("scan_history", dict(options, active=active))
+    print("Read %d history database(s)%s. Chrome keeps about 90 days, so older visits and sign-ins will be missing." % (len(dbs) - len(blind), "; could not read " + ", ".join(failed) if failed else ""))
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

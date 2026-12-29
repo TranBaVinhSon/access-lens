@@ -9,7 +9,7 @@ report can add a command to it. It never deletes an account, never types a passw
   python3 fix.py list                everything that can be removed, with its id and how
   python3 fix.py plan ID             what would happen, what could break, how to undo it. Changes nothing.
   python3 fix.py run ID --yes        make the change, for the few fixes this script can make by itself
-  python3 fix.py done ID             record a removal you watched succeed on the provider's own page
+  python3 fix.py done ID             record a removal the user confirmed on the provider's own page
   python3 fix.py undo ID             put back what run changed, where that is possible
 
 ID is the id shown in the report (or by list). A word from the title works too if it matches exactly one fix.
@@ -32,6 +32,7 @@ WRITES = {"aws_key_off": ["aws", "iam", "update-access-key", "--user-name", "{us
 SHAPE = {"user": r"^[\w+=,.@-]{1,64}$", "repo": r"^[\w.-]{1,100}/[\w.-]{1,100}$", "key": r"^[A-Za-z0-9]{1,40}$", "profile": r"^[\w.@:+-]{1,64}$"}
 QUIET = dict(os.environ, GH_NO_UPDATE_NOTIFIER="1", GH_PROMPT_DISABLED="1", GH_PAGER="", AWS_PAGER="")
 LOG = OUT / "fixes.json"
+INSIDE = os.path.join(os.path.realpath(HOME), "")         # the home folder can itself sit behind a link, as temporary folders do on macOS
 
 
 def call(table, name, **args):
@@ -45,7 +46,7 @@ def call(table, name, **args):
         r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, universal_newlines=True, env=QUIET)
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, "%s could not be run (%s)" % (argv[0], type(e).__name__)
-    return (r.stdout, None) if r.returncode == 0 else (None, (r.stderr or r.stdout or "").strip().splitlines()[-1][:200] if (r.stderr or r.stdout).strip() else "it failed")
+    return (r.stdout, None) if r.returncode == 0 else (None, "%s exited with status %d" % (argv[0], r.returncode))
 
 
 def listed(name, **args):
@@ -138,7 +139,7 @@ def describe(kind, x, N):
     elif x.get("fix"):
         L.append("How:    %s" % x["fix"])
     L.append("No command exists for this: the provider only offers it on its own page, signed in as the user.")
-    L.append("Next:   ask the user. After a clear yes, open the page in their browser, make the one change, read the page again to see it is gone,")
+    L.append("Next:   guide the user through their own browser. Only after they confirm the item is gone,")
     L.append("        then:  python3 fix.py done %s" % x["id"])
     return L
 
@@ -157,7 +158,7 @@ def run(m, kind, x):
     if do == "chmod":
         path = os.path.expanduser(act["path"])
         real = os.path.realpath(path)
-        if not os.path.isabs(path) or os.path.islink(path) or not os.path.isfile(real) or not real.startswith(str(HOME) + os.sep):
+        if not os.path.isabs(path) or os.path.islink(path) or not os.path.isfile(real) or not real.startswith(INSIDE):
             sys.exit("Refused: %s is not a plain file in your home folder." % act["path"])
         old = stat.S_IMODE(os.stat(real).st_mode)
         os.chmod(real, 0o600)
@@ -207,7 +208,7 @@ def undo(word):
     u = hit[0].get("undo") or {}
     if u.get("do") == "chmod":
         real = os.path.realpath(os.path.expanduser(u["path"]))
-        if not os.path.isfile(real) or not real.startswith(str(HOME) + os.sep) or not isinstance(u.get("mode"), int):
+        if not os.path.isfile(real) or not real.startswith(INSIDE) or not isinstance(u.get("mode"), int):
             sys.exit("Refused: the file is not where it was.")
         os.chmod(real, u["mode"] & 0o777)
         print("Put back: %s has its old permissions again." % u["path"])
@@ -256,6 +257,8 @@ def main():
         if not a.yes:
             print("\n".join(describe(kind, x, N)))
             sys.exit("\nNothing was changed. Show the user this plan; pass --yes only after they agree to it.")
+        if find_leaks("\n".join(describe(kind, x, N)), free_text=True):          # its result could not be shown afterwards
+            sys.exit("Refused: the name of this item looks like a secret. Nothing was changed. The user can do this on the provider's own page.")
         return run(m, kind, x)
     record(m, kind, x, title if kind == "fix" else describe(kind, x, N)[0][8:].rsplit("  [", 1)[0], "page")
     print("Recorded: %s. It is left off the map from now on; reading %s again confirms it for good." % (title, ", ".join(sources_of(m, kind, x)[:2]) or "the page"))
@@ -263,4 +266,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

@@ -34,9 +34,6 @@ def load(name, default):
         sys.exit("%s is not valid JSON" % tilde(p))
 
 
-OVER = load("overrides.json", {})
-
-
 def node(sid=None, name=None, domain=None, account=None, guess=False):
     sid = sid or CAT.find(name, domain)
     if sid:
@@ -238,7 +235,10 @@ def place(e):
 
 def ingest():
     obs = []
+    active = RUNS.get("scan_history", {}).get("active")
     for f in sorted(OBSERVED.glob("*.json")) if OBSERVED.exists() else []:
+        if active is not None and f.stem.startswith(("browser-", "history-")) and f.stem not in active:
+            continue
         obs.append(json.loads(f.read_text(encoding="utf-8")))
     if not obs:
         sys.exit("Nothing collected yet. Run scan_local.py first.")
@@ -784,9 +784,6 @@ def watchlist():
     return out
 
 
-TWO = load("twofactor.json", None)
-
-
 def offered(n):
     """What the public directories say this site offers for a second step, if check_2fa.py was run."""
     sites = (TWO or {}).get("sites", {})
@@ -962,9 +959,6 @@ def verdicts():
     return dict(count)
 
 
-CLOSE = (load("closing.json", None) or {}).get("sites")
-
-
 def closing(n):
     """The page for closing this account, from the public directory, if check_close.py was run."""
     c = (CLOSE or {}).get(n.get("domain") or "")
@@ -977,6 +971,13 @@ def site_icons():
     mine = {n.get("domain") for n in nodes.values() if n["type"] in REAL}
     return {k: v for k, v in (kept if isinstance(kept, dict) else {}).items()
             if k in mine and isinstance(v, str) and len(v) < 45000 and re.match(r"^data:image/(png|x-icon|gif|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$", v) and not find_leaks(v)}
+
+
+def breaches():
+    """The saved breach matches, without those for services that are no longer on the map."""
+    b, bare = load("breaches.json", None), lambda nid: nid.split(":")[0] if nid.split(":")[0] in CAT.services else nid      # a second account adds ":name" to the id
+    here = {bare(k) for k, n in nodes.items() if n.get("type") in ("service", "account")}
+    return b and dict(b, hits=[h for h in b.get("hits", []) if bare(str(h.get("node"))) in here])
 
 
 def facts():
@@ -1004,7 +1005,7 @@ def facts():
             out[t] = dict(text=t, src="This computer")
     for n in nodes.values():
         if n.get("password"):
-            t = "Account with a saved password: %s" % n["name"]
+            t = "Saved login for %s" % n["name"]
             out[t] = dict(text=t, src="Browser saved logins" if n["password"] == "browser" else "1Password login list")
         if n.get("ci"):
             t = "GitHub Action that is not pinned: %s" % n["name"]
@@ -1013,7 +1014,7 @@ def facts():
         if x["check"]:
             t = event_key(x)
             out[t] = dict(text=t, src=x["source"], event=True)
-    for b in (load("breaches.json", None) or {}).get("hits", []):
+    for b in (breaches() or {}).get("hits", []):
         t = "Breach listed for a service you use: %s (%s)" % (b.get("title"), b.get("date"))
         out[t] = dict(text=t, src="Have I Been Pwned")
     for a in autorun:
@@ -1029,16 +1030,20 @@ def event_key(x):
 PREV = set()
 
 
-def compare(now_facts):
-    """Save today's facts and return what changed since the last scan made on an earlier day."""
+def compare(now_facts, draft=False):
+    """Save today's facts (not for a draft) and return what changed since the last scan made on an earlier day."""
     hist, today = OUT / "history", TODAY.isoformat()
     old = sorted(p for p in hist.glob("*.json") if p.stem < today) if hist.exists() else []
     base = json.loads(old[-1].read_text(encoding="utf-8")) if old else None
     srcs = sorted({c["source"] for c in coverage} | ({"Have I Been Pwned"} if (OUT / "breaches.json").exists() else set()))
-    safe_write(hist / (today + ".json"), json.dumps(dict(date=today, sources=srcs, facts=now_facts), ensure_ascii=False))
-    for p in old[:-12]:
-        p.unlink()
-    if not base:
+    # A change of scope must not bring excluded names back as "removed" items.
+    browser = {k: v for k, v in RUNS.get("scan_history", {}).items() if k != "active"}
+    scope = hashlib.sha256(json.dumps([RUNS.get("scan_local"), browser], sort_keys=True).encode()).hexdigest()
+    if not draft:
+        safe_write(hist / (today + ".json"), json.dumps(dict(date=today, scope=scope, sources=srcs, facts=now_facts), ensure_ascii=False))
+        for p in old[:-12]:
+            p.unlink()
+    if not base or base.get("scope") != scope:
         return dict(since=None, first=True, added=[], removed=[])
     was, known = base.get("facts", {}), set(base.get("sources", []))
     PREV.update(was)
@@ -1060,10 +1065,15 @@ def card(a, limit=40):
 
 
 def main():
-    global EL, OUTGO
+    global EL, OUTGO, RUNS, OVER, TWO, CLOSE
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--breached", metavar="NAME")
+    ap.add_argument("--draft", action="store_true", help="do not count this build as a check that later ones are compared with")
     a = ap.parse_args()
+    RUNS = load("config.json", {}).get("runs", {})
+    OVER = load("overrides.json", {})
+    TWO = load("twofactor.json", None)
+    CLOSE = (load("closing.json", None) or {}).get("sites")
     ingest()
     for x in OVER.get("ignore", []):
         nodes.pop(x, None)
@@ -1123,13 +1133,13 @@ def main():
             f["edges"] = [e["id"] for e in EL if e["from"] == f["cuts"][0] and e["to"].split("#")[0] == f["cuts"][1] and (e["kind"] == "mail" or e["kind"] == "grant" and (e.get("limited") or None) == f["cuts"][2])]
             f["rm"] = next((e["rm"] for e in EL if e["id"] in f["edges"] and e.get("rm") and e["kind"] == "grant"), None) or next((e["rm"] for e in EL if e["id"] in f["edges"] and e.get("rm")), None)
     findings.sort(key=lambda f: (bool(f.get("fixed")), order[f["severity"]], -f["rank"], f["title"]))
-    g, changes = gaps(), compare(facts())
+    g, changes = gaps(), compare(facts(), a.draft)
     worry = lambda x: 3 if re.search(r"(?i)worm|new device|unrecogni|password|recovery|two-factor|2-step", "%s %s" % (x.get("what"), x.get("detail"))) else 2 if re.search(r"(?i)key|token|was given access|made public", x.get("what") or "") else 1
     activity.sort(key=lambda x: (x.get("when") or "", worry(x)), reverse=True)
     recent = lambda x: not x.get("when") or (age(x["when"]) is not None and age(x["when"]) <= 90)
     checks = [dict(x, kind="event", new=changes["first"] or event_key(x) not in PREV) for x in activity if x["check"] and recent(x)] + [dict(when=TODAY.isoformat(), what=c["text"], source=c["source"], kind="new", new=True) for c in changes["added"]]
     checks.sort(key=lambda x: not x["new"])
-    data = dict(generated=now(), nodes=list(nodes.values()), edges=EL, ranking=ranking, findings=findings, coverage=coverage, gaps=g, dropped=sorted(set(dropped)), breaches=load("breaches.json", None),
+    data = dict(generated=now(), nodes=list(nodes.values()), edges=EL, ranking=ranking, findings=findings, coverage=coverage, gaps=g, dropped=sorted(set(dropped)), breaches=breaches(),
                 activity=activity[:200], checks=checks, changes=changes, watch=watchlist(), local=dict(tally), signin=rows, elsewhere=elsewhere, twofactor=bool(TWO), closing=bool(CLOSE), removed=removed,
                 stats=dict(services=len([n for n in nodes.values() if n["type"] in REAL]), buckets=buckets, verdicts=split, keys=len([n for n in nodes.values() if n["type"] == "key" and n.get("where")]),
                            apps=len({e["from"] for e in EL if e["kind"] in ("grant", "mail") and e["level"] != "identity" and nodes[e["from"]]["type"] in REAL}),
@@ -1179,4 +1189,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)
