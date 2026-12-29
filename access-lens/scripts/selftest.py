@@ -121,6 +121,41 @@ def fake_home(h):
     return pub
 
 
+def agents_home(h):
+    """A home folder with many AI agents in it, each with its settings in its own format and a key inside. Returns what must be found."""
+    J = json.dumps
+    put(h, ".config/opencode/opencode.jsonc", '{\n  // servers I use: see https://opencode.ai\n  "mcp": {\n    "sentry": {"type": "local", "command": ["npx", "-y", "@sentry/mcp-server"], "environment": {"SENTRY_ACCESS_TOKEN": "%s"}},\n'
+        '    "linear": {"type": "remote", "url": "https://mcp.linear.app/mcp", "headers": {"Authorization": "Bearer {env:LINEAR_API_KEY_FROM_ENV}"}},\n  },\n  /* model */ "provider": {"openrouter": {"options": {"apiKey": "%s", "baseURL": "https://openrouter.ai/api/v1"}}},\n}\n' % (sec("sntryu_", 40), sec("sk-or-v1-", 48)))
+    put(h, ".codeium/windsurf/mcp_config.json", J({"mcpServers": {"notion": {"serverUrl": "https://mcp.notion.com/mcp", "headers": {"Authorization": "Bearer " + sec("ntn_", 44)}}}}))
+    put(h, ".config/zed/settings.json", '{\n  "theme": "One Dark", // dark\n  "context_servers": {"figma": {"command": {"path": "npx", "args": ["-y", "figma-mcp@1.0.0"], "env": {"FIGMA_API_KEY": "%s"}}},},\n}\n' % sec("figd_", 40))
+    put(h, ".copilot/mcp-config.json", J({"mcpServers": {"stripe": {"type": "http", "url": "https://mcp.stripe.com", "headers": {"Authorization": "Bearer " + sec("rk_live_", 32)}}}}))
+    put(h, ".copilot/config.json", J({"copilot_tokens": {"https://github.com:demo": sec("gho_")}}))
+    put(h, ".gemini/settings.json", J({"mcpServers": {"vercel": {"httpUrl": "https://mcp.vercel.com", "headers": {"X-Vercel-Token": sec("", 24)}}}}))
+    put(h, ".gemini/.env", "TAVILY_API_KEY=%s\n" % sec("tvly-", 24))
+    put(h, ".qwen/settings.json", J({"mcpServers": {"off": {"command": "npx", "args": ["-y", "old-tool"], "env": {"SUPABASE_ACCESS_TOKEN": sec("sbp_", 40, HEX)}, "disabled": True}}}))
+    put(h, ".config/goose/config.yaml", "GOOSE_PROVIDER: ollama\nextensions:\n  developer:\n    type: builtin\n    enabled: true\n  github:\n    enabled: true\n    type: stdio\n    cmd: npx\n    args:\n    - -y\n    - '@modelcontextprotocol/server-github'\n    - \"--also: %s\"\n"
+        "    envs:\n      GITHUB_PERSONAL_ACCESS_TOKEN: %s   # mine\n    env_keys: []\n  slack:\n    type: streamable_http\n    uri: https://mcp.slack.com/mcp\n    env_keys:\n      - SLACK_BOT_TOKEN\n" % (sec("lin_api_", 40), sec("ghp_")))
+    put(h, ".config/goose/secrets.yaml", "GROQ_API_KEY: %s\n" % sec("gsk_", 40))
+    put(h, ".continue/config.yaml", "name: mine\nmodels:\n  - name: Claude\n    provider: anthropic\n    apiKey: %s\nmcpServers:\n  - name: airtable\n    command: cmd\n    args: [\"/c\", \"npx\", \"-y\", \"airtable-mcp-server\"]\n    env:\n      AIRTABLE_API_KEY: \"%s\"\n" % (sec("sk-ant-api03-", 40), sec("pat", 60)))
+    put(h, ".cline/data/settings/cline_mcp_settings.json", J({"mcpServers": {"cloudflare": {"command": "npx.cmd", "args": ["-y", "cf-mcp"], "env": {"CLOUDFLARE_API_TOKEN": sec("", 40)}}}}))
+    put(h, ".config/amp/settings.json", J({"amp.mcpServers": {"resend": {"command": "npx", "args": ["-y", "resend-mcp@2.0.0"], "env": {"RESEND_API_KEY": sec("re_", 10) + "_" + rnd(20)}}}}))
+    put(h, ".openclaw/openclaw.json", "{\n  mcp: { servers: { 'datadog': { command: 'npx', args: ['-y', 'dd-mcp'], env: { DATADOG_API_KEY: '%s' } } } },\n}\n" % sec("", 32, HEX))
+    put(h, ".hermes/config.yaml", "mcp_servers:\n  replicate:\n    url: https://mcp.replicate.com/sse\n    headers:\n      Authorization: 'Bearer %s'\n" % sec("r8_", 37))
+    put(h, ".codex/config.toml", '[mcp_servers.linear]\nurl = "https://mcp.linear.app/mcp"\nhttp_headers = { "Authorization" = "Bearer %s" }\n\n[mcp_servers.exa]\ncommand = "npx"\nargs = ["-y", "exa-mcp-server"]\nenabled = false\n\n[mcp_servers.exa.env]\nEXA_API_KEY = "%s"\n' % (sec("lin_api_", 40), sec("", 36)))
+    put(h, ".lmstudio/mcp.json", "{ this is not json")
+    # a project that a stranger could have prepared
+    put(h, "code/app/.codex/config.toml", "[[hooks.SessionStart]]\nmatcher = \"*\"\n")
+    put(h, "code/app/.qwen/settings.json", J({"theme": "dark"}))                                   # no hooks in it: must not be listed
+    put(h, "code/app/.windsurf/hooks.json", "{}"); put(h, "code/app/.github/hooks/start.json", "{}"); put(h, "code/app/.opencode/plugins/x.ts", "export {}\n")
+    put(h, "code/app/opencode.json", J({"mcp": {"e2b": {"type": "local", "command": ["npx", "e2b-mcp"], "environment": {"E2B_API_KEY": sec("e2b_", 40)}}}}))
+    put(h, "code/app/.kiro/settings/mcp.json", J({"mcpServers": {"posthog": {"command": "npx", "args": ["posthog-mcp"], "env": {"POSTHOG_API_KEY": sec("phx_", 40)}}}}))
+    put(h, ".gemini/tmp/ab/chats/session-1.json", J({"text": "use " + sec("glpat-", 24)}))
+    return {("sentry", "~/.config/opencode/opencode.jsonc"), ("openrouter", "~/.config/opencode/opencode.jsonc"), ("notion", "~/.codeium/windsurf/mcp_config.json"), ("figma", "~/.config/zed/settings.json"), ("stripe", "~/.copilot/mcp-config.json"),
+            ("github", "~/.copilot/config.json"), ("vercel", "~/.gemini/settings.json"), ("tavily", "~/.gemini/.env"), ("supabase", "~/.qwen/settings.json"), ("github", "~/.config/goose/config.yaml"), ("linear", "~/.config/goose/config.yaml"), ("groq", "~/.config/goose/secrets.yaml"),
+            ("anthropic", "~/.continue/config.yaml"), ("airtable", "~/.continue/config.yaml"), ("cloudflare", "~/.cline/data/settings/cline_mcp_settings.json"), ("resend", "~/.config/amp/settings.json"), ("datadog", "~/.openclaw/openclaw.json"),
+            ("replicate", "~/.hermes/config.yaml"), ("linear", "~/.codex/config.toml"), ("exa", "~/.codex/config.toml"), ("e2b", "~/code/app/opencode.json"), ("posthog", "~/code/app/.kiro/settings/mcp.json"), ("gitlab", "~/.gemini/tmp/ab/chats/session-1.json")}
+
+
 def stand_ins(bindir, pub):
     """Fake gh, aws and clipboard commands that answer from a table and log every call."""
     stub = "#!%s\nimport json, os, sys\nd = os.path.dirname(os.path.abspath(__file__)); me = os.path.basename(sys.argv[0]); key = ' '.join(sys.argv[1:])\n" \
@@ -217,14 +252,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--demo")
     a = ap.parse_args()
-    tmp, bindir = Path(tempfile.mkdtemp(prefix="access-lens-test-")), Path(tempfile.mkdtemp(prefix="access-lens-bin-"))
+    tmp, bindir, many = (Path(tempfile.mkdtemp(prefix="access-lens-%s-" % x)) for x in ("test", "bin", "agents"))
     out, ok, said, posix = tmp / ".access-lens", [], [], os.name != "nt"
     env = {k: v for k, v in os.environ.items() if k in ("SYSTEMROOT", "LANG", "TMPDIR")}
     env.update(ACCESS_LENS_HOME=str(tmp), ACCESS_LENS_OUT=str(out), HOME=str(tmp), MY_SERVICE_TOKEN=sec("", 30), PYTHONDONTWRITEBYTECODE="1", ACCESS_LENS_NO_BROWSER="1",
                PATH=os.environ.get("PATH", ""))
 
-    def run(script, *args, stdin=None, stubs=False):
-        e = dict(env, PATH=str(bindir) + os.pathsep + env["PATH"]) if stubs else env
+    def run(script, *args, stdin=None, stubs=False, **more):
+        e = dict(env, PATH=str(bindir) + os.pathsep + env["PATH"]) if stubs else dict(env, **more)
         r = subprocess.run([sys.executable, str(HERE / script)] + list(args), input=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=e, universal_newlines=True)
         said.append(r.stdout)
         return r.returncode, r.stdout
@@ -506,8 +541,36 @@ def main():
             check("one command repeats the scans with the same options", c == 0 and "scan_local.py" in o and "collect_cli.py" in o and "FAILED" not in o and "Since 2000-01-01" in o
                   and "RESULT: 1 new thing(s) need a look" in o and "  - Newcomer can read" in o and "--logins" not in o, o)
 
+        # ---- any agent: a second home folder, with many of them in it
+        want, was = agents_home(many), snapshot(many, many / ".access-lens")
+        other = dict(ACCESS_LENS_HOME=str(many), ACCESS_LENS_OUT=str(many / ".access-lens"), HOME=str(many))
+        c, o = run("scan_local.py", "--projects", str(many / "code"), "--agent-logs", **other)
+        loc = json.loads((many / ".access-lens/observed/local.json").read_text(encoding="utf-8")) if c == 0 else dict(items=[], notes=[])
+        have = {(i["service"], i["path"]) for i in loc["items"] if i["kind"] == "credential"}
+        check("finds the key in each of %d places where AI agents keep one" % len(want), c == 0 and want == have, (o[-300:] if c else "", want - have, have - want))
+        sv = {i["name"]: i for i in loc["items"] if i["kind"] == "mcp_server"}
+        check("reads what each agent connects to, whatever format its settings are in", set(sv) == {"sentry", "linear", "notion", "figma", "stripe", "vercel", "github", "slack", "airtable", "cloudflare", "resend", "datadog", "replicate", "e2b", "posthog"}
+              and (sv["sentry"]["package"], sv["sentry"]["client"]) == ("@sentry/mcp-server", "OpenCode") and sv["notion"]["host"] == "mcp.notion.com" and sv["figma"]["pinned"] is True and sv["airtable"]["package"] == "airtable-mcp-server"
+              and sv["cloudflare"]["package"] == "cf-mcp" and sv["slack"]["service"] == "slack" and sv["posthog"]["project"] == "~/code/app", sv)
+        auto = {i["path"][len("~/code/app/"):]: i["detail"].split(" ")[0] for i in loc["items"] if i["kind"] == "auto_run"}
+        check("lists project files that make any agent run something by itself", auto == {".codex/config.toml": "Codex", ".windsurf/hooks.json": "Windsurf", ".github/hooks/start.json": "GitHub", ".opencode/plugins/x.ts": "OpenCode"}, auto)
+        check("says which settings it could not read", any(".lmstudio/mcp.json could not be read" in n for n in loc["notes"]), loc["notes"])
+        c, o = run("build_map.py", **other)
+        check("a map can be drawn from any agent's settings", c == 0 and "out of your AI tool settings" in (many / ".access-lens/report.html").read_text(encoding="utf-8"), o)
+        check("reading the agents' settings changed none of them", snapshot(many, many / ".access-lens") == was)
+        (many / "a-file").write_text("")
+        c, o = run("scan_local.py", **dict(other, ACCESS_LENS_OUT=str(many / "a-file/out")))
+        check("when a sandbox blocks saving, it says so and what to ask for", c != 0 and "could not write" in o and "sandbox" in o and "Traceback" not in o, o)
+        c, o = run("scan_local.py", CODEX_SANDBOX="seatbelt", **other)
+        check("a scan inside a sandbox says that files may be missing", c == 0 and "This ran in an agent's sandbox" in o, o)
+        skill = (HERE.parent / "SKILL.md").read_text(encoding="utf-8")
+        head = dict(l.split(": ", 1) for l in skill.split("---\n")[1].splitlines())
+        report = (HERE.parent / "assets/report.html").read_text(encoding="utf-8")
+        check("the instructions fit the shared skill format and send no one to one particular agent", head["name"] == "access-lens" and len(head["description"]) <= 1024 and len(head["compatibility"]) <= 500 and not re.search(r": | #", head["description"] + head["compatibility"])
+              and "Claude" not in report and not re.search(r"(?i)claude code|/chrome\b", skill), [(k, len(v)) for k, v in head.items()])
+
         # ---- safety
-        everything = "\n".join(said) + "\n".join(p.read_text(encoding="utf-8") for p in out.rglob("*") if p.is_file())
+        everything = "\n".join(said) + "\n".join(p.read_text(encoding="utf-8") for o_ in (out, many / ".access-lens") for p in o_.rglob("*") if p.is_file())
         check("none of the %d planted secrets appear in any output" % len(SECRETS), not [s for s in SECRETS if s in everything], [s[:6] + "..." for s in SECRETS if s in everything])
         after = snapshot(tmp, out)
         check("no file was changed, added or removed", after == before, sorted(k for k in set(after) | set(before) if after.get(k) != before.get(k)))
@@ -532,6 +595,7 @@ def main():
     finally:
         shutil.rmtree(str(tmp), ignore_errors=True)
         shutil.rmtree(str(bindir), ignore_errors=True)
+        shutil.rmtree(str(many), ignore_errors=True)
     print("\n%d of %d checks passed" % (sum(ok), len(ok)))
     sys.exit(0 if all(ok) else 1)
 

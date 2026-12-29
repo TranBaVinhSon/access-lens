@@ -14,6 +14,7 @@ OUT = Path(os.environ.get("ACCESS_LENS_OUT") or HOME / ".access-lens")
 OBSERVED = OUT / "observed"
 SKILL = Path(__file__).resolve().parent.parent
 _KEY = secrets.token_bytes(32)   # new each run, so fingerprints can't be brute-forced later
+BLOCKED = []                     # files this run was not allowed to read: a gap to report, never "nothing found"
 _SEEN = set()                    # secret values met in this run, kept in memory for the leak guard
 
 # (regex, service id, label, access level). Order matters: specific before general.
@@ -112,18 +113,31 @@ def safe_write(path, text):
         sys.exit("STOPPED: nothing was written. The output would have contained: %s. "
                  "This is a bug in the scanner; please report which step was running." % ", ".join(sorted(set(leaks))))
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        if OUT.exists():
-            os.chmod(OUT, 0o700)
-    except OSError:
-        pass
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent))
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, str(path))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if OUT.exists():
+                os.chmod(OUT, 0o700)
+        except OSError:
+            pass
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent))
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, str(path))
+    except OSError as e:
+        sys.exit("STOPPED: could not write to %s (%s). If your agent runs commands in a sandbox, ask the user to let this one write to %s, "
+                 "then run it again. Don't save the results inside a project instead." % (tilde(path.parent), e.strerror or type(e).__name__, tilde(OUT)))
     return path
+
+
+def not_the_real_computer():
+    """Why this may be a sealed-off copy instead of the user's own computer, or None. An empty home folder there proves nothing."""
+    if os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv"):
+        return "a container"
+    if any(os.environ.get(k) for k in ("SANDBOX", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED")):
+        return "an agent's sandbox"
+    return None
 
 
 def remember_run(script, options):
@@ -173,6 +187,9 @@ def read_text(path, limit=5_000_000):
             return None
         with open(str(path), encoding="utf-8", errors="replace") as f:
             return f.read()
+    except PermissionError:
+        BLOCKED.append(tilde(path))
+        return None
     except OSError:
         return None
 
