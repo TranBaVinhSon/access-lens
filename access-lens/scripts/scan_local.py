@@ -10,6 +10,7 @@ Prints a summary with no secret values and saves it to ~/.access-lens/observed/l
 """
 import argparse, base64, configparser, glob, hashlib, json, os, platform, re, subprocess, sys
 from pathlib import Path
+import agents
 from common import *
 
 CAT = Catalog()
@@ -66,6 +67,12 @@ FILES = [
     (".gemini/oauth_creds.json", "google", "Gemini CLI login", "write", r'"(?:refresh_token|access_token)"\s*:\s*"(?P<v>[^"]+)"'),
     (".config/github-copilot/*.json", "github", "GitHub Copilot login", "read", r'"oauth_token"\s*:\s*"(?P<v>[^"]+)"'),
     (".local/share/opencode/auth.json", None, "OpenCode provider keys", "write", r'"(?:key|access|refresh)"\s*:\s*"(?P<v>[^"]{12,})"'),
+    (".qwen/oauth_creds.json", None, "Qwen Code login", "write", r'"(?:refresh_token|access_token)"\s*:\s*"(?P<v>[^"]+)"'),
+    (".copilot/config.json", "github", "GitHub Copilot CLI login", "write", r"(?P<v>gh[ousp]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
+    (".cline/data/settings/providers.json", None, "Cline provider keys", "write", K),
+    (".cline/data/secrets.json", None, "Cline provider keys", "write", K),
+    (".local/share/amp/secrets.json", None, "Amp login", "write", r'"apiKey[^"]*"\s*:\s*"(?P<v>[^"]+)"'),
+    (".openclaw/agents/*/agent/auth-profiles.json", None, "OpenClaw provider keys", "write", r'"(?:key|token|access|refresh|apiKey)"\s*:\s*"(?P<v>[^"]{12,})"'),
     (".continue/config.*", None, "Continue provider keys", "write", r"(?i)apiKey[\"']?\s*:\s*[\"']?(?P<v>[^\s\"',}$]{12,})"),
     (".aider.conf.yml", None, "Aider provider keys", "write", K),
     (".cache/huggingface/token", "huggingface", "Hugging Face login", "write", r"(?P<v>\S{12,})"),
@@ -74,11 +81,6 @@ FILES = [
 ]
 SHELL = [".zshrc", ".zshenv", ".zprofile", ".bashrc", ".bash_profile", ".profile", ".envrc", ".config/fish/config.fish"]
 HISTORY = [".zsh_history", ".bash_history", ".local/share/fish/fish_history", ".python_history", ".node_repl_history", ".psql_history"]
-MCP = [("Claude Code", "anthropic", ".claude.json"), ("Claude Code", "anthropic", ".claude/settings.json"),
-       ("Claude desktop app", "anthropic", MAC + "/Claude/claude_desktop_config.json"), ("Claude desktop app", "anthropic", ".config/Claude/claude_desktop_config.json"),
-       ("Cursor", "cursor", ".cursor/mcp.json"), ("Windsurf", None, ".codeium/windsurf/mcp_config.json"),
-       ("Gemini CLI", "google", ".gemini/settings.json"), ("Codex", "openai", ".codex/config.toml"),
-       ("VS Code", None, MAC + "/Code/User/mcp.json"), ("VS Code", None, ".config/Code/User/mcp.json")]
 PROJECT_HINTS = ["code", "src", "dev", "projects", "Projects", "workspace", "Developer", "repos", "git", "ghq", "go/src", "Documents/GitHub", "side-projects"]
 SKIP_DIRS = {"node_modules", ".git", "venv", ".venv", "dist", "build", ".next", "target", "vendor", "Pods", "__pycache__", ".cache", ".terraform"}
 SECRETISH = re.compile(r"(?i)(secret|token|password|passwd|private|credential|api_?key|access_?key|_key$|_pat$|dsn|database_url|_uri$|connection_?string)")
@@ -89,9 +91,9 @@ KEY_ID = re.compile(r"(?i)(_access_key_id|_key_id)$")                           
 OWN_APP = re.compile(r"(?i)((^|_)(jwt|nextauth|session|cookie|csrf|encryption|signing|hmac|salt|internal)(_[a-z0-9]+)*_(secret|key|salt)$"
                      r"|^(auth|better_auth|app)_(secret|key)$|^auth_[a-z0-9_]+_secret$|^secret_key(_base)?$"
                      r"|(client|consumer)_(secret|key)$|oauth[a-z0-9_]*secret$|webhook_(secret|signing_secret|key)$|signing_secret$|encryption_key$)")
-PLACEHOLDER = re.compile(r"(?i)^(|true|false|null|none|\d+|x{3,}.*|\*+|\.{3,}|<.*>|\$\{?.*|op://.*|your[-_ ]?.*|change[-_]?me.*|example.*|dummy.*|test|todo|replace.*|placeholder.*|sk-\.\.\..*)$")
+PLACEHOLDER = re.compile(r"(?i)^(|true|false|null|none|\d+|x{3,}.*|\*+|\.{3,}|<.*>|\$\{?.*|\{(env|file):.*|op://.*|your[-_ ]?.*|change[-_]?me.*|example.*|dummy.*|test|todo|replace.*|placeholder.*|sk-\.\.\..*)$")
 
-items, notes, excluded = [], [], []
+items, notes, excluded, settings_read = [], [], [], set()
 
 
 def skip(p):
@@ -201,7 +203,12 @@ def ssh():
             cur = [v]
         else:
             hosts.setdefault(os.path.basename(v), []).extend(cur)
-    for f in sorted(d.iterdir()):
+    try:
+        files = sorted(d.iterdir())
+    except OSError:
+        BLOCKED.append("~/.ssh")
+        return
+    for f in files:
         if not f.is_file() or f.suffix == ".pub":
             continue
         text = read_text(f, 100_000) or ""
@@ -286,42 +293,25 @@ def running_env():
 
 
 def mcp_servers(path, client, client_svc, project=None):
-    text = read_text(path, 60_000_000)
-    if not text:
+    """What an AI agent connects to, and the keys written into its settings."""
+    real = os.path.realpath(str(path))
+    if real in settings_read:
         return
-    servers = {}
-    if str(path).endswith(".toml"):
-        for m in re.finditer(r"(?ms)^\[mcp_servers\.([^\].]+)\]\s*\n(.*?)(?=^\[(?!mcp_servers\.\1\.)|\Z)", text):
-            body = m.group(2)
-            cmd = re.search(r'(?m)^command\s*=\s*"([^"]+)"', body)
-            url = re.search(r'(?m)^url\s*=\s*"([^"]+)"', body)
-            args = re.search(r"(?s)^args\s*=\s*\[(.*?)\]", body, re.M)
-            env = dict(re.findall(r'"?([A-Za-z_][A-Za-z0-9_]*)"?\s*=\s*"([^"]*)"', (re.search(r"(?s)(?:env\s*=\s*\{(.*?)\}|\[mcp_servers\.[^\]]+\.env\]\s*(.*))", body) or [""])[0]))
-            servers[m.group(1).strip('"')] = dict(command=cmd and cmd.group(1), url=url and url.group(1), args=re.findall(r'"([^"]*)"', args.group(1)) if args else [], env=env)
-    else:
-        try:
-            data = json.loads(re.sub(r"(?m)^\s*//.*$", "", text))
-        except ValueError:
-            notes.append("%s is not valid JSON, skipped" % tilde(path))
-            return
-        if not isinstance(data, dict):
-            return
-        blocks = [data.get("mcpServers"), data.get("servers")]
-        for proj, pv in (data.get("projects") or {}).items() if isinstance(data.get("projects"), dict) else []:
-            if isinstance(pv, dict) and not skip(proj):
-                blocks.append(pv.get("mcpServers"))
-        for b in blocks:
-            if isinstance(b, dict):
-                servers.update({k: v for k, v in b.items() if isinstance(v, dict)})
-        env = data.get("env")
-        if isinstance(env, dict):
-            env_lines(path, "\n".join("%s=%s" % kv for kv in env.items()), "AI tool config", project)
-    for name, sv in servers.items():
-        args = [str(a) for a in sv.get("args") or []]
-        cmd = os.path.basename(str(sv.get("command") or ""))
-        url = sv.get("url") or next((a for a in args if a.startswith("http")), None)
+    text = read_text(path, 60_000_000)
+    if not text or not text.strip():
+        return
+    settings_read.add(real)
+    data = agents.load(path, text)
+    if not isinstance(data, dict):
+        notes.append("%s could not be read as settings, skipped" % tilde(path))
+        return
+    if isinstance(data.get("env"), dict):
+        env_lines(path, "\n".join("%s=%s" % kv for kv in data["env"].items()), "AI tool config", project)
+    for name, sv in agents.servers(data, client, skip):
+        cmd, args, url, env, pkg, pinned = sv["cmd"], sv["args"], sv["url"], sv["env"], None, None
+        if not cmd and not url:
+            continue                                 # built into the agent: nothing outside is involved
         host = host_of(url) if url else None
-        pkg, pinned = None, None
         if cmd in ("npx", "bunx", "pnpx", "uvx", "pipx", "npm", "pnpm", "yarn"):
             cand = [a for a in args if not a.startswith("-") and a not in ("run", "exec", "dlx", "x") and not a.startswith("http") and "=" not in a.split("==")[0]]
             pkg = cand[0] if cand else None
@@ -334,13 +324,12 @@ def mcp_servers(path, client, client_svc, project=None):
             pkg = next((a for a in reversed(args) if "/" in a and not a.startswith(("-", "/", "http"))), None)
             pinned = "@sha256:" in (pkg or "")
             pkg = pkg and pkg.split("@")[0]
-        env = {str(k): str(v) for k, v in (sv.get("env") or {}).items()} if isinstance(sv.get("env"), dict) else {}
-        hdr = {str(k): str(v) for k, v in (sv.get("headers") or {}).items()} if isinstance(sv.get("headers"), dict) else {}
-        svc = CAT.find(name, host) or (CAT.find(domain=host) if host else None) or next((x for x in (CAT.from_env_name(k) for k in env) if x), None)
+        svc = CAT.find(name, host) or (CAT.find(domain=host) if host else None) or next((x for x in (CAT.from_env_name(k) for k in list(env) + sv["names"]) if x), None)
         safe = name if not find_leaks(name) else "(unnamed)"
-        items.append(dict(kind="mcp_server", client=client, client_service=client_svc, name=safe, service=svc, host=host, package=pkg, pinned=pinned,
-                          runs_locally=bool(cmd), path=tilde(path), project=project))
-        for k, v in list(env.items()) + list(hdr.items()):
+        if sv["on"]:                                 # one that is switched off doesn't run, but a key left in it still works
+            items.append(dict(kind="mcp_server", client=client, client_service=client_svc, name=safe, service=svc, host=host, package=pkg, pinned=pinned,
+                              runs_locally=bool(cmd), path=tilde(path), project=project))
+        for k, v in list(env.items()) + list(sv["headers"].items()):
             v2 = re.sub(r"(?i)^bearer\s+", "", v)
             c = classify(v2)
             if PLACEHOLDER.match(v2) or not (c or ((SECRETISH.search(k) or k.lower() == "authorization") and len(v2) >= 12)):
@@ -350,12 +339,20 @@ def mcp_servers(path, client, client_svc, project=None):
             c = classify(a)
             if c:
                 credential(path, c[0] or svc, "%s %s in MCP server '%s'" % (CAT.services[c[0]]["name"] if c[0] else "Unknown", c[1], safe), c[2], a, where="AI tool config", project=project)
+    known = {i.get("fingerprint") for i in items if i["kind"] == "credential" and i["path"] == tilde(path)}
+    for k, v, above in agents.loose_keys(data):
+        c = classify(v)
+        if PLACEHOLDER.match(v) or fingerprint(v) in known:
+            continue
+        svc = (c and not c[3] and c[0]) or next((x for x in (CAT.find(a) for a in reversed(above)) if x), None)
+        whose = next((a for a in reversed(above) if a.lower() not in ("options", "auth", "config", "models")), None)
+        credential(path, svc, "%s%s in %s settings" % (k, " for " + whose[:40] if whose and not find_leaks(whose) else "", client), c[2] if c else "write", v, name=k, where="AI tool config", project=project)
 
 
 def extensions():
-    for app, rel in [("VS Code", ".vscode/extensions/extensions.json"), ("Cursor", ".cursor/extensions/extensions.json"), ("Windsurf", ".windsurf/extensions/extensions.json")]:
+    for app, rel in agents.EXTENSIONS:
         try:
-            data = json.loads(read_text(HOME / rel) or "[]")
+            data = json.loads(read_text(HOME / rel / "extensions" / "extensions.json") or "[]")
         except ValueError:
             continue
         ids = sorted({(e.get("identifier") or {}).get("id") for e in data if isinstance(e, dict)} - {None})
@@ -489,28 +486,19 @@ def projects(roots):
             dns[:] = [x for x in dns if x not in SKIP_DIRS] if depth < 6 else []
             if os.path.basename(dp) == ".claude":
                 dns[:] = [x for x in dns if x != "worktrees"]          # copies of the same project, not separate ones
-            proj = tilde(dp)
+            proj, settings, auto = tilde(dp), agents.rules_for("project", dp), agents.rules_for("auto", dp)
             for fn in fns:
                 p = os.path.join(dp, fn)
                 if re.match(r"^\.env(\..+)?$|^\.dev\.vars$", fn) and not re.search(r"example|sample|template|dist$", fn):
                     count += 1
                     env_lines(p, read_text(p) or "", "project file", proj, git_tracked(p))
-                elif fn == ".mcp.json" or (fn == "mcp.json" and os.path.basename(dp) in (".cursor", ".vscode")):
-                    mcp_servers(p, "project config", None, tilde(os.path.dirname(dp) if fn == "mcp.json" else dp))
-                hook = None
-                try:
-                    if fn in ("settings.json", "settings.local.json") and os.path.basename(dp) in (".claude", ".gemini"):
-                        j = json.loads(read_text(p) or "{}")
-                        if j.get("hooks"):
-                            hook = "%s runs commands automatically through hooks" % ("Claude Code" if ".claude" in dp else "Gemini CLI")
-                    elif fn == "hooks.json" and os.path.basename(dp) == ".cursor":
-                        hook = "Cursor runs commands automatically through hooks"
-                    elif fn == "tasks.json" and os.path.basename(dp) == ".vscode" and "folderOpen" in (read_text(p) or ""):
-                        hook = "VS Code runs a task as soon as the folder opens"
-                except ValueError:
-                    pass
-                if hook:
-                    items.append(dict(kind="auto_run", detail=hook, path=tilde(p), modified=modified(p)))
+                hit = agents.match(settings, fn)
+                if hit:
+                    mcp_servers(p, "project config", None, tilde(Path(dp).parents[hit[1] - 1] if hit[1] else dp))
+                hit = agents.match(auto, fn)
+                what = hit and agents.runs_by_itself(hit[0], fn, read_text(p) or "")
+                if what:
+                    items.append(dict(kind="auto_run", detail=what, path=tilde(p), modified=modified(p)))
     for (sid, proj), via in sorted(uses.items()):
         items.append(dict(kind="project_use", service=sid, project=proj, via=via))
     items.extend(actions.values())
@@ -527,20 +515,23 @@ def projects(roots):
 
 
 def agent_logs():
-    n, hits = 0, {}
-    for pat in (".claude/projects/**/*.jsonl", ".codex/sessions/**/*.jsonl", ".cursor/**/*.log"):
+    n, big, hits = 0, 0, {}
+    for _agent, _svc, pat in agents.each("logs"):
         for f in glob.glob(str(HOME / pat), recursive=True):
-            if skip(f):
+            if skip(f) or not os.path.isfile(f):
+                continue
+            text = read_text(f, 200_000_000)
+            if text is None:
+                big += 1
                 continue
             n += 1
-            text = read_text(f, 200_000_000) or ""
             for rx, svc, label, level in TOKENS:
                 if svc and level != "identity":
                     for v in set(rx.findall(text)):
                         hits.setdefault((svc, label, level, v), f)
     for (svc, label, level, v), f in hits.items():
         credential(f, svc, "%s %s in an AI chat transcript" % (CAT.services[svc]["name"], label), level, v, where="AI transcript")
-    notes.append("Read %d AI transcripts" % n)
+    notes.append("Read %d AI transcripts%s" % (n, ", and skipped %d that were too large or locked" % big if big else ""))
 
 
 def main():
@@ -551,15 +542,25 @@ def main():
     a = ap.parse_args()
     excluded.extend(os.path.abspath(os.path.expanduser(e)) for e in a.exclude)
     scan_known(); ssh(); shell(); running_env()
-    for client, svc, rel in MCP:
+    for client, svc, rel in agents.each("mcp"):
         p = HOME / rel
         if p.is_file() and not skip(p):
             mcp_servers(p, client, svc)
+    for rel in agents.ENV_FILES:
+        p = HOME / rel
+        if p.is_file() and not skip(p):
+            text = read_text(p) or ""
+            env_lines(p, re.sub(r"(?m)^([A-Za-z_]\w*)\s*:\s+", r"\1=", text) if rel.endswith(".yaml") else text, "file")
     extensions()
     if a.projects:
         projects(a.projects)
     if a.agent_logs:
         agent_logs()
+    if BLOCKED:
+        gone = sorted(set(BLOCKED))
+        notes.append("NOT READ, permission denied: %s%s. What they hold is unknown, not absent. An agent's sandbox can cause this" % (", ".join(gone[:6]), " and %d more" % (len(gone) - 6) if len(gone) > 6 else ""))
+    if not_the_real_computer():
+        notes.append("This ran in %s, so files on the user's own computer may be missing here" % not_the_real_computer())
     uniq, out = set(), []
     for it in items:
         k = json.dumps(it, sort_keys=True, default=str)
