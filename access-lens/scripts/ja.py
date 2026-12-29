@@ -394,7 +394,7 @@ RULES = [(re.compile(p, re.S), f) for p, f in [
     (r"(.+?) signs you in to (.+)", lambda m: "%sで%sにサインイン" % m.groups()),
     (r"A key for (.+?) is stored in (.+)", lambda m: "%sのキーが%sに保存されている" % m.groups()),
     (r"Key on this computer: (.+) in (.+)", lambda m: "このパソコン上のキー：%s（%s）" % m.groups()),
-    (r"Account with a saved password: (.+)", lambda m: "パスワードを保存しているアカウント：%s" % m.group(1)),
+    (r"Saved login for (.+)", lambda m: "パスワードを保存しているアカウント：%s" % m.group(1)),
     (r"GitHub Action that is not pinned: (.+)", lambda m: "固定されていないGitHub Action：%s" % m.group(1)),
     (r"Breach listed for a service you use: (.+) \((.*)\)", lambda m: "利用中のサービスの漏えい情報：%s（%s）" % m.groups()),
     (r"File that runs commands by itself: (.+)", lambda m: "自動でコマンドを実行するファイル：%s" % m.group(1)),
@@ -505,10 +505,15 @@ def apply(data):
     return done[0], seen[0], missed
 
 
-if __name__ == "__main__":
+def main():
     import json, sys
     d = json.load(open(sys.argv[1], encoding="utf-8"))
     got, total, missed = apply(d)
     print("%d of %d sentences have a Japanese version" % (got, total))
     for s in missed[:60]:
         print("  -", s[:160])
+
+
+if __name__ == "__main__":
+    from common import run_cli
+    run_cli(main)

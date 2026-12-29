@@ -46,7 +46,7 @@ def call(table, name, **args):
         r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, universal_newlines=True, env=QUIET)
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, "%s could not be run (%s)" % (argv[0], type(e).__name__)
-    return (r.stdout, None) if r.returncode == 0 else (None, (r.stderr or r.stdout or "").strip().splitlines()[-1][:200] if (r.stderr or r.stdout).strip() else "it failed")
+    return (r.stdout, None) if r.returncode == 0 else (None, "%s exited with status %d" % (argv[0], r.returncode))
 
 
 def listed(name, **args):
@@ -139,7 +139,7 @@ def describe(kind, x, N):
     elif x.get("fix"):
         L.append("How:    %s" % x["fix"])
     L.append("No command exists for this: the provider only offers it on its own page, signed in as the user.")
-    L.append("Next:   ask the user. After a clear yes, open the page in their browser, make the one change, read the page again to see it is gone,")
+    L.append("Next:   guide the user through their own browser. Only after they confirm the item is gone,")
     L.append("        then:  python3 fix.py done %s" % x["id"])
     return L
 
@@ -264,4 +264,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

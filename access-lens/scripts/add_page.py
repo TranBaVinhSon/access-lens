@@ -4,7 +4,7 @@
   python3 add_page.py < page.json
   python3 add_page.py --list         every page worth reading, and which are done
 
-The format is in references/data-format.md. Anything that looks like a secret is refused.
+The format is in references/data-format.md. Only import reviewed metadata. Detected credentials stop the import.
 """
 import argparse, json, re, sys
 from common import *
@@ -96,7 +96,7 @@ def main():
     if a.list:
         return listing()
     raw = open(a.file, encoding="utf-8").read() if a.file else sys.stdin.read()
-    leaks = find_leaks(raw)
+    leaks = find_leaks(raw, free_text=True)
     if leaks:
         sys.exit("REFUSED: the page data contains %s. Remove the value; only names, permissions and dates are needed." % ", ".join(sorted(set(leaks))))
     try:
@@ -108,4 +108,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

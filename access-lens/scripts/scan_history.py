@@ -177,7 +177,7 @@ def main():
             try:
                 for host, email, made, used, times in saved_logins(os.path.dirname(f), kind == "firefox"):
                     dom = site(host)
-                    if not ours(dom):
+                    if not ours(dom) or (email and not ours(email.rsplit("@", 1)[1].lower())):
                         continue
                     n += 1
                     e = accounts.setdefault(dom, dict(emails=[], made=None, used=None, times=0))
@@ -204,23 +204,22 @@ def main():
             for url, day, count in rows(f, kind):
                 if not url.startswith("http"):
                     continue
-                if "client_id" in url:
-                    r = parse(url)
-                    if r and not ours(r[1]):
-                        continue
-                    if r:
-                        e = found.setdefault((r[0], r[1]), dict(scopes=set(), day=None, cid=None))
-                        e["cid"] = r[3] or e["cid"]
-                        e["scopes"].update(r[2])
-                        e["day"] = max(filter(None, [e["day"], day]), default=None)
-                        continue
                 try:
                     u = urlparse(url)
+                    host = (u.hostname or "").lower()
+                    dom = site(host)
+                    if not ours(dom):
+                        continue
+                    r = parse(url) if "client_id" in url else None
                 except ValueError:
                     continue
-                host = (u.hostname or "").lower()
-                dom = site(host)
-                if not ours(dom):
+                if r:
+                    if not ours(r[1]):
+                        continue
+                    e = found.setdefault((r[0], r[1]), dict(scopes=set(), day=None, cid=None))
+                    e["cid"] = r[3] or e["cid"]
+                    e["scopes"].update(r[2])
+                    e["day"] = max(filter(None, [e["day"], day]), default=None)
                     continue
                 step = second_step(host, u.path or "")
                 if step:
@@ -262,9 +261,14 @@ def main():
     used = [i for i in items if i["kind"] == "service"]
     print("Services you use, by history: %d%s" % (len(used), " (%s)" % ", ".join(i["app"] for i in sorted(used, key=lambda i: -i["visits"])[:15]) if used else ""))
     print("A second sign-in step was seen on: %s" % (", ".join(sorted(i["app"] for i in items if i["kind"] == "second_step")) or "no site"))
-    remember_run("scan_history", dict(db=a.db, logins=bool(a.logins), exclude_site=sorted(left_out)))
+    active = ["history-" + prov for prov in per]
+    if dbs:
+        active.append("browser-history")
+    if a.logins:
+        active.append("browser-logins")
+    remember_run("scan_history", dict(db=a.db, logins=a.logins, exclude_site=sorted(left_out), active=active))
     print("Read %d history database(s)%s. Chrome keeps about 90 days, so older visits and sign-ins will be missing." % (len(dbs) - len([x for x in failed if "saved" not in x]), "; could not read " + ", ".join(failed) if failed else ""))
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

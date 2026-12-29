@@ -302,9 +302,8 @@ def main():
         if (a.only and a.only != key) or (key == "1password" and not a.op and a.only != key):
             continue
         fn() if shutil.which(exe) else print("%s: %s is not installed, skipped" % (key, exe))
-    if not a.only:
-        remember_run("collect_cli", dict(deep=bool(a.deep), op=bool(a.op)))
+    remember_run("collect_cli", dict(deep=a.deep, op=a.op, only=a.only))
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

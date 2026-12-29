@@ -7,12 +7,12 @@ Where an icon comes from, in this order:
   2. the site itself, asked for its icon at its own address
   3. for well-known services from the catalog only: a public icon service (DuckDuckGo), asked by site name
 
-Nothing about you is sent, only site names. Someone watching the network could see which sites were contacted in
-steps 2 and 3, so use --offline (step 1 only) or --clear if that matters. Without an icon the report shows a letter.
+Online requests expose the network address and sites of interest. Sites may redirect or link to other icon hosts.
+Without an icon the report shows a letter.
 
-  python3 fetch_icons.py               get icons that are missing (sites that had none are retried after 30 days)
-  python3 fetch_icons.py --offline     only the icons your browser already stored; no network at all
-  python3 fetch_icons.py --no-lookup   skip step 3
+  python3 fetch_icons.py               only the icons your browser already stored (same as --offline)
+  python3 fetch_icons.py --online      also contact websites and the catalog icon service
+  python3 fetch_icons.py --online --no-lookup   skip step 3
   python3 fetch_icons.py --limit 100   at most this many sites, most important first (default 300)
   python3 fetch_icons.py --clear       remove all icons and go back to letters
 """
@@ -193,7 +193,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--clear", action="store_true")
     ap.add_argument("--limit", type=int, default=300)
-    ap.add_argument("--offline", action="store_true", help="only icons the browser already stored; contact nothing")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--offline", action="store_true", help="only icons the browser already stored (default)")
+    mode.add_argument("--online", action="store_true", help="also contact sites and the icon service")
     ap.add_argument("--no-lookup", action="store_true", help="never ask the public icon service")
     ap.add_argument("--from-dir", help="read <site>.ico, .png or .svg files from this folder instead of the network")
     ap.add_argument("--store", action="append", help="a browser icon file (Chrome-style 'Favicons') to read instead of the ones found")
@@ -231,7 +233,7 @@ def main():
                 if os.path.isfile(p):
                     return as_data(open(p, "rb").read(400_001))
         got.update({dom: read(dom) for dom in rest})
-    elif not a.offline:
+    elif a.online:
         def fetch(item):
             dom, host = item
             return from_site(host) or (from_lookup(host) if dom in known and not a.no_lookup else None)
@@ -243,11 +245,12 @@ def main():
             missed.pop(dom, None)
         else:
             missed[dom] = today.isoformat()
-    safe_write(out, json.dumps(dict(icons=icons, missed=missed)))
+    stores = None if a.from_dir else [os.path.abspath(path) for path in a.store or []]
+    safe_write(out, json.dumps(dict(icons=icons, missed=missed, stores=stores)))
     have = len([n for n in nodes if n["domain"] in icons])
     print("Icons: %d of %d sites have one (%d new, %d of them from your browser's own store). The rest show a letter. Run build_map.py again to see them."
           % (have, len(nodes), len([d for d in got.values() if d]), local))
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

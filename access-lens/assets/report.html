@@ -252,17 +252,17 @@ const T={en:{
  effect:(n,a,b)=>"If "+n+" is hacked, "+a+" → "+b+" services at risk.",
  careful:"Something may still depend on the old key. Find out what uses it before you replace it.",showN:n=>"Show the "+n,
  openPage:"Open the page",copyCmd:"Copy the command",copyAsk:"Copy a request for your AI agent",letAgent:"Let your AI agent do it",fixIt:"Fix it",showThem:"Show them",copied:"Copied",
- askWalk:f=>'Use the access-lens skill. Walk me through this fix one step at a time, and tell me first what could break: "'+f+'"',
+ askWalk:id=>"Use Access Lens to explain finding "+id+". Tell me what could break before any change.",
  tickNote:"Ticking Done only marks it here. The next check confirms it.",
  rmTitle:(a,b)=>"Remove "+a+"'s access to "+b,rmTitleLogin:(a,b)=>"Stop signing in to "+a+" with "+b,rmTitleKey:(a,b)=>"Delete "+a+" at "+b,
  rmNow:"What it can do now",rmEffect:(a,b)=>a+" stops working with "+b+" until you connect it again. Nothing is deleted at "+a+", and you can reconnect at any time.",
  rmEffectLogin:(a,b)=>"You will no longer get into "+a+" through "+b+". Your account at "+a+" stays; signing in with "+b+" again reconnects it.",
  rmEffectKey:(a,b)=>"Anything that still uses this key stops working until it gets a new one. Check what uses it first.",
  self:"Do it yourself",selfExact:(a,b)=>"Open "+a+"'s own page at "+b+".",selfList:(a,b)=>"Open "+b+"'s list and find "+a+".",press:p=>'Press "'+p+'" and confirm. The wording can differ.',pressAny:a=>"Press Remove, Revoke or Disconnect next to "+a+", and confirm.",selfDone:"Come back here and tick Done.",
- agentDo:"Paste this into the AI agent you use this skill with. It shows you the plan, asks once, makes the change in your own browser or tells you what to press there, then checks that it is gone.",copyReq:"Copy the request",
- reqRm:(a,b,id)=>"Use the access-lens skill to remove "+a+" from "+b+" (id "+id+"). Show me the plan first and wait for my yes.",
- reqFix:(f,id)=>'Use the access-lens skill to make this fix: "'+f+'" (id '+id+"). Show me the plan first and wait for my yes.",
- reqClose:a=>"Use the access-lens skill to help me close my "+a+" account. Open the right page and walk me through it; I press the last button myself.",
+ agentDo:"Your agent can explain the plan. Review the account and remove access yourself on the provider’s page.",copyReq:"Copy the request",
+ reqRm:id=>"Use Access Lens to explain removal "+id+". Confirm the target with me before I remove access.",
+ reqFix:id=>"Use Access Lens to help with finding "+id+". Show me the target and plan first and wait for my approval.",
+ reqClose:"Use Access Lens to guide me through closing a personal account. Ask me which service and let me confirm it myself.",
  whyNot:b=>"Why isn't this one click? This report is a file on your computer, so it can't sign in anywhere. "+b+" only lets an app be removed on its own page, by you.",
  actDo:{chmod:p=>"Makes "+p+" readable by you only. Nothing else changes, and it can be put back.",aws_key_off:()=>"Turns the key off. It is not deleted, so it can be turned on again if something breaks. Delete it on the AWS page after a quiet week.",gh_deploy_key:()=>"Deletes the deploy key from the repository. A server or build that still uses it stops until it gets a new key.",gh_ssh_key:()=>"Deletes the SSH key from your GitHub account. The machine that holds it can no longer push or pull."},
  agentRun:"Paste this into the AI agent you use this skill with. It shows you the plan, asks once, makes the change, then checks it.",
@@ -300,7 +300,7 @@ const T={en:{
  watchNot:"Sign-in history not read yet: ",pastT:"Past breaches of services you use",pastSome:"If your password there is older than the breach, change it. ",pastNone:n=>"None of the "+n+" listed breaches involve these services. ",pastSrc:"Source: Have I Been Pwned",pastMiss:". It often misses incidents where only a vendor's integration tokens were stolen.",
  covNot:"Not checked yet",covDone:"Checked",openPg:"Open page",allPages:n=>"Show all "+n,method:{page:"settings page",cli:"command line",local:"local files",history:"browser history",mail:"email search"},items:n=>pl(n,"item"),partial:", partial",
  elsewhere:l=>"Used by your code, with no key found on this computer or in your build secrets: "+l+". If one needs a key, it lives somewhere that wasn't read, such as a hosting dashboard.",notOnMap:l=>"Not on your map. If you sign in to other sites with any of these, check them too: "+l+".",droppedL:l=>"Seen in browser history but no longer connected, so left out: "+l+".",
- privT:"This report stays on your computer",priv:["It is one file. It loads nothing from the internet and sends nothing anywhere; you can open it with the network off.","It holds names, dates and permissions. No password, key or token value is in it, and none was read into the conversation that built it.","Site icons were saved into the file when the map was built. Nothing is fetched when you open it.","Done ticks and your language choice are kept by this browser only.","Links open the provider's own page in a new tab. Nothing here can sign in or change an account by itself."],close:"Close"},
+ privT:"This report stays on your computer",priv:["It is one file. It loads nothing from the internet and sends nothing anywhere; you can open it with the network off.","Keep this report private. Filters can miss secrets. Your AI provider can receive command output and information you share in chat.","Site icons were saved into the file when the map was built. Nothing is fetched when you open it.","Done ticks and your language choice are kept by this browser only.","Links open the provider's own page in a new tab. Nothing here can sign in or change an account by itself."],close:"Close"},
 ja:{
  title:"Access lens",tabs:{over:"概要",todo:"やること",svc:"サービス",what:"もし侵害されたら",chg:"変更"},local:"ローカルのみ",cover:"確認範囲",
  stamp:(d,s,n)=>d+(s?" · "+s+" 以降 "+(n?"新規 "+n+" 件":"新しい変更なし"):""),
@@ -324,17 +324,17 @@ ja:{
  effect:(n,a,b)=>n+" が乗っ取られた場合に危険なサービス：" +a+" → "+b+" 個",
  careful:"古いキーを使っているものが残っているかもしれません。交換する前に、何が使っているか確認してください。",showN:n=>n+" 件を表示",
  openPage:"ページを開く",copyCmd:"コマンドをコピー",copyAsk:"AIエージェントへの依頼文をコピー",letAgent:"AIエージェントに任せる",fixIt:"対応する",showThem:"一覧を表示",copied:"コピーしました",
- askWalk:f=>"access-lens スキルを使って、この対応を1ステップずつ案内してください。最初に、何が動かなくなる可能性があるか教えてください：「"+f+"」",
+ askWalk:id=>"access-lens スキルで対応項目 "+id+" の内容と、変更による影響を教えてください。",
  tickNote:"「完了」はこの画面上の印です。次回の確認で確定します。",
  rmTitle:(a,b)=>a+" の "+b+" へのアクセスを解除",rmTitleLogin:(a,b)=>b+" での "+a+" へのサインインをやめる",rmTitleKey:(a,b)=>b+" で "+a+" を削除",
  rmNow:"現在できること",rmEffect:(a,b)=>"再び連携するまで、"+a+" は "+b+" と連動しなくなります。"+a+" 側のデータは削除されず、いつでも連携し直せます。",
  rmEffectLogin:(a,b)=>b+" 経由では "+a+" に入れなくなります。"+a+" のアカウントは残り、もう一度 "+b+" でサインインすれば元に戻ります。",
  rmEffectKey:()=>"このキーを使っているものは、新しいキーを設定するまで動かなくなります。先に何が使っているか確認してください。",
  self:"自分で行う",selfExact:(a,b)=>b+" にある "+a+" 専用のページを開きます。",selfList:(a,b)=>b+" の一覧を開き、"+a+" を探します。",press:p=>"「"+p+"」を押して確定します（表記は異なる場合があります）。",pressAny:a=>a+" の横にある Remove・Revoke・Disconnect（解除・削除）を押して確定します。",selfDone:"ここに戻って「完了」にチェックを入れます。",
- agentDo:"これを、このスキルを使っているAIエージェントに貼り付けてください。計画を示して一度だけ確認し、あなたのブラウザで変更を行うか、押すボタンを案内し、解除されたことを確かめます。",copyReq:"依頼文をコピー",
- reqRm:(a,b,id)=>"access-lens スキルで、"+a+" と "+b+" の連携を解除してください（ID: "+id+"）。先に計画を見せて、私の「はい」を待ってください。",
- reqFix:(f,id)=>"access-lens スキルで、この対応を実行してください：「"+f+"」（ID: "+id+"）。先に計画を見せて、私の「はい」を待ってください。",
- reqClose:a=>"access-lens スキルで、"+a+" のアカウントを閉じる手伝いをしてください。該当ページを開いて手順を案内してください。最後のボタンは自分で押します。",
+ agentDo:"AI エージェントが手順を説明します。アカウントを確認し、提供元のページでご自身で連携を解除してください。",copyReq:"依頼文をコピー",
+ reqRm:id=>"access-lens スキルで連携解除 "+id+" の手順を説明してください。対象を確認し、私が解除します。",
+ reqFix:id=>"access-lens スキルで対応項目 "+id+" の対象と計画を示し、私の承認を待ってください。",
+ reqClose:"access-lens スキルで個人アカウントの退会手順を案内してください。サービス名を私に尋ね、最後の確認は私に任せてください。",
  whyNot:b=>"なぜワンクリックでできないのか：このレポートはあなたのパソコン上のファイルで、どこにもサインインできません。"+b+" では、アプリの解除は本人が "+b+" のページで行う必要があります。",
  actDo:{chmod:p=>p+" を自分だけが読めるようにします。ほかは何も変わらず、元に戻すこともできます。",aws_key_off:()=>"キーを無効にします。削除はしないので、問題があれば再び有効にできます。1週間ほど問題がなければ、AWSのページで削除してください。",gh_deploy_key:()=>"リポジトリからデプロイキーを削除します。まだ使っているサーバーやビルドは、新しいキーを設定するまで止まります。",gh_ssh_key:()=>"GitHubアカウントからSSHキーを削除します。そのキーを持つマシンは push も pull もできなくなります。"},
  agentRun:"これを、このスキルを使っているAIエージェントに貼り付けてください。計画を示して一度だけ確認し、変更を行い、結果を確かめます。",
@@ -372,7 +372,7 @@ ja:{
  watchNot:"サインイン履歴が未読み取り：",pastT:"利用中のサービスの過去の漏えい",pastSome:"そのサービスのパスワードが漏えいより前のものなら、変更してください。",pastNone:n=>"掲載されている "+n+" 件の漏えいに、該当するサービスはありません。",pastSrc:"出典：Have I Been Pwned",pastMiss:"。ベンダーの連携トークンだけが盗まれた事例は、掲載されないことがよくあります。",
  covNot:"まだ確認していないもの",covDone:"確認済み",openPg:"ページを開く",allPages:n=>"すべて表示（"+n+"）",method:{page:"設定ページ",cli:"コマンドライン",local:"ローカルファイル",history:"ブラウザ履歴",mail:"メール検索"},items:n=>n+" 件",partial:"・一部のみ",
  elsewhere:l=>"あなたのコードが使っているのに、このパソコンにもビルドのシークレットにもキーが見つからないもの："+l+"。キーが必要な場合、ホスティングのダッシュボードなど、読み取っていない場所にあります。",notOnMap:l=>"マップにないもの。これらでほかのサイトにサインインしている場合は、あわせて確認してください："+l+"。",droppedL:l=>"ブラウザ履歴にはあるものの、現在は連携していないため除外："+l+"。",
- privT:"このレポートはあなたのパソコンの中だけにあります",priv:["1つのファイルです。インターネットから何も読み込まず、どこにも送信しません。ネットワークを切った状態でも開けます。","含まれるのは名前・日付・権限だけです。パスワード、キー、トークンの値は含まれず、作成時の会話にも読み込まれていません。","サイトのアイコンは、マップの作成時にファイル内へ保存したものです。開くときには何も取得しません。","「完了」のチェックと言語の選択は、このブラウザだけに保存されます。","リンクは提供元のページを新しいタブで開きます。このレポート自体がサインインしたり、アカウントを変更したりすることはありません。"],close:"閉じる"}};
+ privT:"このレポートはあなたのパソコンの中だけにあります",priv:["1つのファイルです。インターネットから何も読み込まず、どこにも送信しません。ネットワークを切った状態でも開けます。","このレポートは非公開で保管してください。機密情報を検出できない場合があります。コマンドの出力や会話で共有した情報は AI 提供元に送信されることがあります。","サイトのアイコンは、マップの作成時にファイル内へ保存したものです。開くときには何も取得しません。","「完了」のチェックと言語の選択は、このブラウザだけに保存されます。","リンクは提供元のページを新しいタブで開きます。このレポート自体がサインインしたり、アカウントを変更したりすることはありません。"],close:"閉じる"}};
 const t=(k,...a)=>{let v=T[LANG];for(const p of k.split("."))v=v==null?v:v[p];if(v===undefined){v=T.en;for(const p of k.split("."))v=v==null?v:v[p]}return typeof v==="function"?v(...a):v};
 const tx=(o,k)=>!o?"":(LANG==="ja"&&o.ja&&o.ja[k]!=null?o.ja[k]:o[k]);
 const loc=()=>LANG==="ja"?"ja-JP":"en";
@@ -440,13 +440,13 @@ function removeDlg(o){const e=o.e||(o.f&&(o.f.edges||[]).map(i=>EID[i]).find(x=>
  const body=[A&&B?pairRow(login?B:A,login?A:B):null,means.length&&!login?[h("p",{class:"cap"},t("rmNow")),h("div",{class:"tags"},means.map(m=>h("span",{class:"tag"},cap(m))))]:null,
   h("p",{},login?t("rmEffectLogin",what,at):key?t("rmEffectKey"):t("rmEffect",what,at)),
   h("div",{class:"ways"},h("div",{class:"way"},h("h3",{},ic("open"),t("self")),h("ol",{},h("li",{},rm.exact?t("selfExact",what,at):t("selfList",what,at)),h("li",{},rm.press?t("press",rm.press):t("pressAny",what)),h("li",{},t("selfDone"))),h("a",{class:"btn pri",href:rm.url},t("openPage"),ic("open"))),
-   h("div",{class:"way"},h("h3",{},ic("spark"),t("letAgent")),h("p",{},t("agentDo")),cbtn("copy",t("copyReq"),t("reqRm",what,at,id)))),
+   h("div",{class:"way"},h("h3",{},ic("spark"),t("letAgent")),h("p",{},t("agentDo")),cbtn("copy",t("copyReq"),t("reqRm",id)))),
   h("p",{class:"fine"},t("whyNot",at)),h("div",{class:"btns",style:"margin-top:0"},doneBox(id,()=>render()))];
  openDlg(login?t("rmTitleLogin",what,at):key?t("rmTitleKey",what,at):t("rmTitle",what,at),f?tx(f,"say")||tx(f,"why"):null,body)}
 function actDlg(f){const a=f.act||{};
  openDlg(tx(f,"title"),tx(f,"why"),[h("p",{},t("actDo."+a.do,a.path)),
   h("div",{class:"ways"},h("div",{class:"way"},h("h3",{},ic("open"),t("self")),f.cmd?[h("code",{},f.cmd),cbtn("copy",t("copyCmd"),f.cmd,"pri")]:[tx(f,"fix")?h("p",{},tx(f,"fix")):null,f.url?h("a",{class:"btn pri",href:f.url},t("openPage"),ic("open")):null]),
-   h("div",{class:"way"},h("h3",{},ic("spark"),t("letAgent")),h("p",{},t("agentRun")),cbtn("copy",t("copyReq"),t("reqFix",f.title,f.id)))),
+   h("div",{class:"way"},h("h3",{},ic("spark"),t("letAgent")),h("p",{},t("agentRun")),cbtn("copy",t("copyReq"),t("reqFix",f.id)))),
   f.careful?h("p",{class:"fine"},t("careful")):null,h("div",{class:"btns",style:"margin-top:0"},doneBox(f.id,()=>render()))])}
 function closeDlg(n){const c=n.close,site=n.domain&&/^[a-z0-9.-]+$/.test(n.domain)?"https://"+n.domain:null,links=conn(n.id).inn.filter(it=>it.kind==="signin"&&irm(it));
  openDlg(t("closeT",nm(n)),tx(n,"reason"),[
@@ -454,7 +454,7 @@ function closeDlg(n){const c=n.close,site=n.domain&&/^[a-z0-9.-]+$/.test(n.domai
    :[h("p",{},t("closeNoLink")),site?h("a",{class:"btn pri",href:site,style:"justify-content:center"},t("closeSite"),ic("open")):null,D.closing?null:h("p",{class:"fine"},t("closeLookup"))],
   h("p",{},t("closeThen")),
   links.length?[h("p",{},t("closeAlso")),h("ul",{class:"dl"},links.map(it=>h("li",{},av(it.other),h("div",{},h("b",{},nm(it.other)),h("small",{},t("signin"))),h("button",{type:"button",class:"btn sm",on:{click:()=>removeDlg({e:irm(it)})}},t("remove")))))]:null,
-  h("div",{class:"way"},h("h3",{},ic("spark"),t("letAgent")),h("p",{},t("closeAgent")),cbtn("copy",t("copyReq"),t("reqClose",n.name))),
+  h("div",{class:"way"},h("h3",{},ic("spark"),t("letAgent")),h("p",{},t("closeAgent")),cbtn("copy",t("copyReq"),t("reqClose"))),
   h("div",{class:"btns",style:"margin-top:0"},doneBox("close:"+n.id,()=>render()))],av(n,"lg"))}
 const VIC={stop:"stop",check:"alert",keep:"check",unknown:"q"};
 const vchip=n=>{const v=VIC[n.verdict]?n.verdict:"unknown";return h("span",{class:"vd "+v},ic(VIC[v]),v==="unknown"?t("verdShort.unknown"):t("verd."+v))};
@@ -493,7 +493,7 @@ function fixCard(f){const li=FIXEL[f.id]=h("li",{class:"fix "+f.severity+(isDone
   f.before!=null&&f.after<f.before&&N[f.node]?h("p",{class:"fx"},t("effect",nm(N[f.node]),f.before,f.after)):null,tx(f,"fix")?h("p",{},tx(f,"fix")):null,f.cmd?h("code",{},f.cmd):null,
   f.careful?h("p",{class:"care"},ic("alert"),t("careful")):null,f.fixed?h("p",{class:"fx"},t("fixedOn",day(f.fixed))):null,
   f.more.length?h("details",{},h("summary",{},t("showN",f.more.length)),h("ul",{},(tx(f,"more")||f.more).map(m=>h("li",{},m)))):null,
-  h("div",{class:"btns"},main,f.cmd&&!f.act?cbtn("copy",t("copyCmd"),f.cmd,main?"":"pri"):null,f.rm||f.act?null:cbtn("spark",t("copyAsk"),t("askWalk",f.title),main||f.cmd?"":"pri"),doneBox(f.id,on=>li.classList.toggle("done",on||!!f.fixed)))));return li}
+  h("div",{class:"btns"},main,f.cmd&&!f.act?cbtn("copy",t("copyCmd"),f.cmd,main?"":"pri"):null,f.rm||f.act?null:cbtn("spark",t("copyAsk"),t("askWalk",f.id),main||f.cmd?"":"pri"),doneBox(f.id,on=>li.classList.toggle("done",on||!!f.fixed)))));return li}
 function showFix(id){TF="all";show("todo");const el=FIXEL[id];if(el){el.scrollIntoView({block:"center"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1700)}}
 const fixRow=f=>h("li",{},h("button",{type:"button",class:"rw"+(isDone(f)?" done":""),on:{click:()=>showFix(f.id)}},fixIcon(f),h("div",{style:"min-width:0"},h("b",{},tx(f,"title")),h("small",{},tx(f,"say")||tx(f,"why"))),h("span",{class:"chip "+f.severity},t("when."+f.severity)),ic("right")));
 

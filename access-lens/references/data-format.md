@@ -1,6 +1,6 @@
 # Saving a page
 
-Pipe one JSON object to `python3 scripts/add_page.py`. It refuses anything that looks like a secret.
+Use only reviewed metadata. Pass a local JSON file to `python3 scripts/add_page.py <file>` or pipe one object through stdin. The script blocks recognized secrets. It cannot recall data already entered into a chat.
 
 ```json
 {

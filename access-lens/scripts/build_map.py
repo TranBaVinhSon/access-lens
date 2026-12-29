@@ -34,9 +34,6 @@ def load(name, default):
         sys.exit("%s is not valid JSON" % tilde(p))
 
 
-OVER = load("overrides.json", {})
-
-
 def node(sid=None, name=None, domain=None, account=None, guess=False):
     sid = sid or CAT.find(name, domain)
     if sid:
@@ -238,7 +235,10 @@ def place(e):
 
 def ingest():
     obs = []
+    active = RUNS.get("scan_history", {}).get("active")
     for f in sorted(OBSERVED.glob("*.json")) if OBSERVED.exists() else []:
+        if active is not None and f.stem.startswith(("browser-", "history-")) and f.stem not in active:
+            continue
         obs.append(json.loads(f.read_text(encoding="utf-8")))
     if not obs:
         sys.exit("Nothing collected yet. Run scan_local.py first.")
@@ -784,9 +784,6 @@ def watchlist():
     return out
 
 
-TWO = load("twofactor.json", None)
-
-
 def offered(n):
     """What the public directories say this site offers for a second step, if check_2fa.py was run."""
     sites = (TWO or {}).get("sites", {})
@@ -962,9 +959,6 @@ def verdicts():
     return dict(count)
 
 
-CLOSE = (load("closing.json", None) or {}).get("sites")
-
-
 def closing(n):
     """The page for closing this account, from the public directory, if check_close.py was run."""
     c = (CLOSE or {}).get(n.get("domain") or "")
@@ -1004,7 +998,7 @@ def facts():
             out[t] = dict(text=t, src="This computer")
     for n in nodes.values():
         if n.get("password"):
-            t = "Account with a saved password: %s" % n["name"]
+            t = "Saved login for %s" % n["name"]
             out[t] = dict(text=t, src="Browser saved logins" if n["password"] == "browser" else "1Password login list")
         if n.get("ci"):
             t = "GitHub Action that is not pinned: %s" % n["name"]
@@ -1035,10 +1029,13 @@ def compare(now_facts):
     old = sorted(p for p in hist.glob("*.json") if p.stem < today) if hist.exists() else []
     base = json.loads(old[-1].read_text(encoding="utf-8")) if old else None
     srcs = sorted({c["source"] for c in coverage} | ({"Have I Been Pwned"} if (OUT / "breaches.json").exists() else set()))
-    safe_write(hist / (today + ".json"), json.dumps(dict(date=today, sources=srcs, facts=now_facts), ensure_ascii=False))
+    # A change of scope must not bring excluded names back as "removed" items.
+    browser = {k: v for k, v in RUNS.get("scan_history", {}).items() if k != "active"}
+    scope = hashlib.sha256(json.dumps([RUNS.get("scan_local"), browser], sort_keys=True).encode()).hexdigest()
+    safe_write(hist / (today + ".json"), json.dumps(dict(date=today, scope=scope, sources=srcs, facts=now_facts), ensure_ascii=False))
     for p in old[:-12]:
         p.unlink()
-    if not base:
+    if not base or base.get("scope") != scope:
         return dict(since=None, first=True, added=[], removed=[])
     was, known = base.get("facts", {}), set(base.get("sources", []))
     PREV.update(was)
@@ -1060,10 +1057,14 @@ def card(a, limit=40):
 
 
 def main():
-    global EL, OUTGO
+    global EL, OUTGO, RUNS, OVER, TWO, CLOSE
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--breached", metavar="NAME")
     a = ap.parse_args()
+    RUNS = load("config.json", {}).get("runs", {})
+    OVER = load("overrides.json", {})
+    TWO = load("twofactor.json", None)
+    CLOSE = (load("closing.json", None) or {}).get("sites")
     ingest()
     for x in OVER.get("ignore", []):
         nodes.pop(x, None)
@@ -1179,4 +1180,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)
