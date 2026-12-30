@@ -11,7 +11,7 @@
 
 Prints a filtered summary and saves the local inventory to ~/.access-lens/observed/local.json.
 """
-import argparse, base64, configparser, glob, hashlib, json, os, platform, re, stat, subprocess, sys
+import argparse, base64, configparser, glob, hashlib, json, os, platform, re, subprocess, sys
 from pathlib import Path
 import agents
 from common import *
@@ -602,19 +602,18 @@ def projects(roots, *, all_depths=False):
             if skip(dp):
                 dns[:] = []
                 continue
-            fns = []
-            for fn in files:
-                p = os.path.join(dp, fn)
-                if skip(p):
-                    continue
-                try:
-                    mode = os.lstat(p).st_mode
-                except OSError:
-                    continue
-                if stat.S_ISREG(mode):
-                    fns.append(fn)
-                elif stat.S_ISLNK(mode) and fn.startswith(".env"):
-                    linked["files"] += 1
+            fns, files = [], set(files)
+            try:
+                with os.scandir(dp) as listing:          # os.walk gives names only; this listing also says which are links, without a stat per file
+                    for e in listing:
+                        if e.name not in files or skip(e.path):
+                            continue
+                        if e.is_symlink():
+                            linked["files"] += e.name.startswith(".env")
+                        elif e.is_file(follow_symlinks=False):
+                            fns.append(e.name)
+            except OSError:
+                pass
             while gitroots and not dp.startswith(gitroots[-1] + os.sep):
                 gitroots.pop()
             if ".git" in dns:

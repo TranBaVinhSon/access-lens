@@ -377,6 +377,18 @@ def main():
                     check("a mail item that holds a sign-in code like %s is refused" % re.sub(r"\d", "0", shape), c != 0 and "REFUSED" in msg and shape not in msg and not list((private / "mail-audit/observed").glob("*%s*mail-alerts*" % "google")), msg)
             c, msg = run("add_page.py", stdin=json.dumps(dict(service="github", account="demo-dev", page="security-log", items=[dict(kind="event", what="Deploy key %s added" % code)])), **mail)
             check("a number on a settings page is not taken for a sign-in code", c == 0, msg)
+            if hasattr(os, "mkfifo"):
+                pipe = h / "personal/.env.pipe"
+                os.mkfifo(str(pipe))
+                try:
+                    r = subprocess.run([sys.executable, str(HERE / "scan_local.py"), "--projects-only", "--projects", str(h / "personal")], env=dict(env, **dict(scoped, ACCESS_LENS_OUT=str(private / "pipe-audit"))),
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, timeout=60)
+                    said.append(r.stdout)
+                    done = r.returncode == 0 and "PERSONAL_API_KEY" in (private / "pipe-audit/observed/local.json").read_text()
+                except subprocess.TimeoutExpired:
+                    done = False
+                pipe.unlink()
+                check("a named pipe that looks like a credential file is passed over, and the files beside it are still read", done)
             c, msg = run("build_map.py", "--breached", "ghp_" + opaque + "0123456789", **scoped)
             check("errors cannot echo a token to the agent", c != 0 and opaque not in msg)
             put(private, "map.json", json.dumps(dict(nodes=[], edges=[], findings=[dict(id="a", title="Bearer " + opaque)])))
