@@ -11,7 +11,8 @@ Saved logins (--logins, a separate yes):
   * the site, the email used (only when the username is an email address), when it was saved and last used
   * the password column is never read
 
-  python3 scan_history.py [--logins] [--exclude-site corp.example]     all supported browsers found; leave an employer's sites out
+  python3 scan_history.py                 all supported browser profiles
+  python3 scan_history.py --exclude-site example.org    optionally omit a domain and its subdomains
   python3 scan_history.py --db FILE      one history database (Chrome-style, Firefox or Safari)
 """
 import argparse, datetime, glob, os, re, shutil, sqlite3, tempfile
@@ -156,7 +157,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--db")
     ap.add_argument("--logins", action="store_true", help="also list the sites that have a saved login (never the passwords)")
-    ap.add_argument("--exclude-site", action="append", default=[], metavar="DOMAIN", help="leave this site and its subdomains out everywhere, for example an employer's domain")
+    ap.add_argument("--exclude-site", action="append", default=[], metavar="DOMAIN", help="omit this site and its subdomains from browser results")
     a = ap.parse_args()
     left_out = {(site(x) or x).lower().lstrip(".") for x in a.exclude_site}
     ours = lambda dom: bool(dom) and not any(dom == s or dom.endswith("." + s) for s in left_out)

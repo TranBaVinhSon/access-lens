@@ -296,6 +296,24 @@ def main():
             c, summary = run("scan_local.py", "--projects-only", "--projects", str(h / "personal"), **scoped)
             check("project-only scan skips global settings and linked files",
                   c == 0 and "PERSONAL_API_KEY" in summary and "UNRELATED_API_KEY" not in summary and ".claude.json" not in (private / "observed/local.json").read_text())
+            work = put(h, "work/team/repos/group/apps/shop/server/.env", "WORK_API_KEY=" + sec() + "\n")
+            put(h, ".gemini/.env", "GEMINI_API_KEY=" + sec() + "\n")
+            put(h, "work/team/node_modules/demo/.env", "DEPENDENCY_API_KEY=" + sec() + "\n")
+            put(h, "work/tests/package.json", "[]")
+            c, summary = run("scan_local.py", "--all-projects", "--exclude", str(h / "other"), **scoped)
+            local = (private / "observed/local.json").read_text()
+            check("a full computer check includes personal and nested work projects and respects exclusions",
+                  c == 0 and all(k in local for k in ("PERSONAL_API_KEY", "WORK_API_KEY", ".claude.json"))
+                  and all(k not in local + summary for k in ("UNRELATED_API_KEY", "DEPENDENCY_API_KEY", ".zsh_history")), summary)
+            check("an agent key found during project discovery is counted once",
+                  sum(i.get("path") == "~/.gemini/.env" for i in json.loads(local)["items"]) == 1)
+            put(work.parent, ".env.local", "SECOND_API_KEY=" + sec() + "\n")
+            c, msg = run("recheck.py", **scoped)
+            local = (private / "observed/local.json").read_text()
+            check("a recheck finds new work files and keeps the same exclusions",
+                  c == 0 and "SECOND_API_KEY" in local and "UNRELATED_API_KEY" not in local, msg)
+            c, msg = run("scan_local.py", "--projects-only", "--projects", str(h / "personal"), "--all-projects", **scoped)
+            check("a project-only check cannot expand to the entire home", c != 0)
             for label in ("Recovery code: ", "Password: ", "API key = ", "Authorization: Bearer ", "https://site.example/?access_token=",
                           '"password": "', '"apiKey": "', "Backup codes\n", "--api-key "):
                 value = sec("", 18)

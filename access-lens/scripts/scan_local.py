@@ -2,6 +2,7 @@
 """List the credentials and AI-tool connections stored on this computer. Read-only.
 
   python3 scan_local.py                              known credential files, SSH, shell files, AI tools, editor extensions
+  python3 scan_local.py --all-projects               also check project files throughout your home folder
   python3 scan_local.py --projects ~/code ~/side     also .env files, MCP configs and auto-run hooks in those folders
   python3 scan_local.py --projects-only --projects ~/code    just this project tree, no home-wide checks
   python3 scan_local.py --exclude ~/work             skip a folder (repeatable; also applies to known locations)
@@ -10,12 +11,13 @@
 
 Prints a filtered summary and saves the local inventory to ~/.access-lens/observed/local.json.
 """
-import argparse, base64, configparser, glob, hashlib, json, os, platform, re, subprocess, sys
+import argparse, base64, configparser, glob, hashlib, json, os, platform, re, stat, subprocess, sys
 from pathlib import Path
 import agents
 from common import *
 
 CAT = Catalog()
+SERVICE_FILES = {os.path.basename(f) for service in CAT.services.values() for f in service["files"]}
 MAC = "Library/Application Support"
 # path (globs allowed), service, what it is, access level, regex that must match for a credential to be there (None = file exists)
 K = r"(?i)(token|secret|password|passwd|auth|api_?key|access_?key)[\w\-]*[\"']?\s*[:=]\s*[\"']?(?P<v>[^\s\"',}#]{12,})"
@@ -446,7 +448,7 @@ remotes, uses, actions, refs = {}, {}, {}, {}
 def git_remote(dp):
     """Which repository a project folder is a copy of. A token written into the address is reported like any other key."""
     config = os.path.join(dp, ".git", "config")
-    if skip(config) or os.path.islink(os.path.dirname(config)) or os.path.islink(config):
+    if skip(config) or os.path.islink(os.path.dirname(config)) or os.path.islink(config) or not os.path.isfile(config):
         return
     cfg = read_text(config, 500_000) or ""
     for url in re.findall(r"(?m)^\s*url\s*=\s*(\S+)", cfg):
@@ -470,7 +472,9 @@ def dependencies(fn, text):
     if fn == "package.json":
         try:
             j = json.loads(text)
-        except ValueError:
+        except (ValueError, RecursionError):
+            return names
+        if not isinstance(j, dict):
             return names
         for k in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
             if isinstance(j.get(k), dict):
@@ -491,7 +495,8 @@ def project_files(dp, fns, root):
             uses.setdefault((sid, proj), via)
     for fn in fns:
         p = os.path.join(dp, fn)
-        use(CAT.from_file(os.path.join(os.path.basename(dp), fn)), fn)
+        if fn in SERVICE_FILES:
+            use(CAT.from_file(os.path.join(os.path.basename(dp), fn)), fn)
         if fn in ("package.json", "pyproject.toml", "Pipfile") or re.match(r"^requirements.*\.txt$", fn):
             for name in dependencies(fn, read_text(p, 2_000_000) or ""):
                 use(CAT.from_package(name), "package " + name)
@@ -512,8 +517,11 @@ def project_files(dp, fns, root):
                 refs.setdefault((name.upper(), proj), dict(kind="ci_ref", name=name.upper(), repo=repo, project=proj, workflow=tilde(p)))
 
 
-def projects(roots):
+def projects(roots, *, all_depths=False):
     count = 0
+    unreadable = []
+    outputs = {os.path.abspath(OUT), os.path.abspath(HOME / ".access-lens")}
+    complete = True
     for root in roots:
         root = os.path.abspath(os.path.expanduser(root))
         if os.path.islink(root):
@@ -521,28 +529,43 @@ def projects(roots):
             continue
         if not os.path.isdir(root):
             notes.append("Project folder not found: " + tilde(root))
+            complete = False
             continue
         base, gitroots = root.count(os.sep), []
-        for dp, dns, fns in os.walk(root):
+        for dp, dns, files in os.walk(root, onerror=unreadable.append):
             if skip(dp):
                 dns[:] = []
                 continue
-            fns = [fn for fn in fns if not skip(os.path.join(dp, fn))]
-            linked["files"] += len([fn for fn in fns if fn.startswith(".env") and os.path.islink(os.path.join(dp, fn))])
-            fns = [fn for fn in fns if not os.path.islink(os.path.join(dp, fn))]
+            fns = []
+            for fn in files:
+                p = os.path.join(dp, fn)
+                if skip(p):
+                    continue
+                try:
+                    mode = os.lstat(p).st_mode
+                except OSError:
+                    continue
+                if stat.S_ISREG(mode):
+                    fns.append(fn)
+                elif stat.S_ISLNK(mode) and fn.startswith(".env"):
+                    linked["files"] += 1
+            while gitroots and not dp.startswith(gitroots[-1] + os.sep):
+                gitroots.pop()
             if ".git" in dns:
                 gitroots.append(dp)
                 git_remote(dp)
-            inside = [g for g in gitroots if dp == g or dp.startswith(g + os.sep)]
-            project_files(dp, fns, max(inside, key=len) if inside else dp)
+            project_files(dp, fns, gitroots[-1] if gitroots else dp)
             depth = dp.count(os.sep) - base
-            dns[:] = [x for x in dns if x not in SKIP_DIRS] if depth < 6 else []
+            if all_depths or depth < 6:
+                dns[:] = [x for x in dns if x not in SKIP_DIRS and os.path.join(dp, x) not in outputs]
+            else:
+                dns.clear()
             if os.path.basename(dp) == ".claude":
                 dns[:] = [x for x in dns if x != "worktrees"]          # copies of the same project, not separate ones
             proj, settings, auto = tilde(dp), agents.rules_for("project", dp), agents.rules_for("auto", dp)
             for fn in fns:
                 p = os.path.join(dp, fn)
-                if re.match(r"^\.env(\..+)?$|^\.dev\.vars$", fn) and not re.search(r"example|sample|template|dist$", fn):
+                if re.match(r"^\.env(\..+)?$|^\.dev\.vars$", fn) and not re.search(r"example|sample|template|dist$", fn) and os.path.realpath(p) not in settings_read:
                     count += 1
                     env_lines(p, read_text(p) or "", "project file", proj, git_tracked(p))
                 hit = agents.match(settings, fn)
@@ -557,6 +580,8 @@ def projects(roots):
     items.extend(actions.values())
     items.extend(refs.values())
     notes.append("Read %d .env files in %d project folder(s)" % (count, len(roots)))
+    if unreadable:
+        notes.append("Could not open %d folder(s) while looking for projects" % len(unreadable))
     if uses:
         by = {}
         for (sid, proj), _v in uses.items():
@@ -565,6 +590,7 @@ def projects(roots):
     third = [a for a in actions.values() if a["uses"].split("/")[0] not in ("actions", "github")]
     if actions:
         notes.append("GitHub Actions in your workflows: %d from other publishers, %d of them not pinned to a commit" % (len(third), len([a for a in third if not a["pinned"]])))
+    return complete and not unreadable and not linked["folders"] and not linked["files"]
 
 
 def agent_logs():
@@ -589,7 +615,9 @@ def agent_logs():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--projects", nargs="*", default=[])
+    scope = ap.add_mutually_exclusive_group()
+    scope.add_argument("--projects", nargs="*", default=[])
+    scope.add_argument("--all-projects", action="store_true")
     ap.add_argument("--projects-only", action="store_true")
     ap.add_argument("--exclude", action="append", default=[])
     ap.add_argument("--shell-history", action="store_true")
@@ -611,11 +639,12 @@ def main():
         for rel in agents.ENV_FILES:
             p = HOME / rel
             if p.is_file() and not skip(p):
+                settings_read.add(os.path.realpath(p))
                 text = read_text(p) or ""
                 env_lines(p, re.sub(r"(?m)^([A-Za-z_]\w*)\s*:\s+", r"\1=", text) if rel.endswith(".yaml") else text, "file")
         extensions()
-    if a.projects:
-        projects(a.projects)
+    roots = [str(HOME)] if a.all_projects else a.projects
+    complete = bool(roots) and projects(roots, all_depths=a.all_projects)
     if a.agent_logs:
         agent_logs()
     if linked["folders"]:
@@ -632,8 +661,8 @@ def main():
         k = json.dumps(it, sort_keys=True, default=str)
         if k not in uniq:
             uniq.add(k); out.append(it)
-    path = save_observation("local", dict(source="This computer", service="device", device=platform.node() or "this computer", method="local", complete=bool(a.projects) and not linked["folders"],
-                                          projects=[tilde(os.path.abspath(os.path.expanduser(p))) for p in a.projects], excluded=[tilde(e) for e in excluded], notes=notes, items=out))
+    path = save_observation("local", dict(source="This computer", service="device", device=platform.node() or "this computer", method="local", complete=complete and not BLOCKED,
+                                          projects=[tilde(os.path.abspath(os.path.expanduser(p))) for p in roots], excluded=[tilde(e) for e in excluded], notes=notes, items=out))
     lines = ["Saved %s" % tilde(path)]
     allc = [i for i in out if i["kind"] == "credential"]
     creds = [c for c in allc if c.get("role") != "own_app"]
@@ -654,11 +683,14 @@ def main():
         if n:
             lines.append("%d %s: %s" % (len(n), t, ", ".join(i.get("name") or i.get("path") for i in n)))
     lines += notes
-    if not a.projects:
+    if not roots:
         found = [h for h in PROJECT_HINTS if (HOME / h).is_dir()]
         lines.append("Projects were not scanned. Likely folders: %s" % (", ".join("~/" + f for f in found) or "none found"))
-    remember_run("scan_local", dict(projects=[os.path.abspath(os.path.expanduser(x)) for x in a.projects], exclude=list(excluded),
-                                    projects_only=a.projects_only, agent_logs=a.agent_logs, shell_history=a.shell_history))
+    options = dict(projects=[os.path.abspath(os.path.expanduser(x)) for x in a.projects], exclude=list(excluded),
+                   projects_only=a.projects_only, agent_logs=a.agent_logs, shell_history=a.shell_history)
+    if a.all_projects:
+        options["all_projects"] = True
+    remember_run("scan_local", options)
     print("\n".join(lines))
 
 

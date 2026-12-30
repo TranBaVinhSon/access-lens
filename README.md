@@ -8,7 +8,7 @@ The skill answers three questions for a person who has no security team:
 - Did anything already happen that wasn't me?
 - What do I fix first?
 
-The result is one offline HTML report in `~/.access-lens/` on your computer. Use it on your personal computer for your own accounts. Leave company systems to your security team.
+The result is one offline HTML report in `~/.access-lens/` on your computer. You can audit a personal computer that you also use for work. Leave company-managed devices and shared infrastructure to your security team.
 
 **Before you scan**
 
@@ -66,13 +66,16 @@ Some agents, such as Codex, keep commands from writing outside your project or f
 Ask in your own words. Each of these requests starts the skill:
 
 - "Which apps have access to my Google account?"
+- "Audit my whole personal computer, including my work projects. Include browser history, GitHub, Google Cloud, AWS and npm."
 - "What is connected to my GitHub?"
 - "Rollbar got breached. Am I affected?"
 - "Remove Rollbar from my GitHub."
 - "Which of my accounts have no two-factor?"
 - "Set up a daily security check."
 
-The agent should explain which sources it needs and wait for your approval. A GitHub check can use just GitHub. For private settings pages, review the page yourself and share only the relevant app names, permissions and dates.
+The agent explains what each check covers and asks for your selection once. Work projects, browser profiles and account memberships can appear in the selected checks. Choose sources you're authorized to check and share with your AI provider. You can name exclusions, or proceed without sorting work and personal items first.
+
+A GitHub check can use just GitHub. For private settings pages, review the page yourself and share only the relevant app names, permissions and dates.
 
 ## Read the report
 
@@ -93,9 +96,10 @@ The following options are independent. The agent asks for consent in conversatio
 | Scope | What the script reads |
 |---|---|
 | Project only | `scan_local.py --projects-only --projects ~/code/shop` checks that project for credential files, dependencies, build workflows and agent settings. |
-| Personal computer | `scan_local.py` reads known credential stores, SSH keys, startup files, environment variables, AI settings and extensions. Add `--projects` to include folders. Use `--exclude` for specific paths. |
+| Whole personal computer | `scan_local.py --all-projects` checks known credential stores, SSH keys, startup files, environment variables, AI settings and extensions. It also searches your home folder at any depth for supported project files. The project search skips links and common dependency and build folders. |
+| Limited computer check | `scan_local.py` skips project discovery. Add `--projects ~/code` to search selected folders up to six levels deep. Use `--exclude PATH` with either computer check to skip a path. |
 | Private histories | `--shell-history` and `--agent-logs` separately enable command history and AI transcripts. |
-| Browser history | `scan_history.py --db FILE` checks one profile. Without `--db`, it checks all supported profiles. Use `--exclude-site` to filter domains. Keep work profiles out. |
+| Browser history | `scan_history.py` checks all supported profiles, including work profiles. Use `--db FILE` for a single profile or `--exclude-site` to filter domains. |
 | Saved logins | `scan_history.py --logins` adds sites, emails and dates to the history check. The Chromium query omits the password column. A temporary copy can include the full database. |
 
 For a separate audit, set `ACCESS_LENS_OUT` to a fresh private directory under `~/.access-lens/` for every command. The map combines earlier observations in the selected directory. Changing folder or history options starts a new comparison baseline. Old files remain on disk.
@@ -104,7 +108,7 @@ For a separate audit, set `ACCESS_LENS_OUT` to a fresh private directory under `
 
 | Command | What goes over the network |
 |---|---|
-| `collect_cli.py --only github` | The selected provider receives authenticated requests. Other choices are `aws`, `gcloud`, `npm` and `1password`. GitHub can include organizations. AWS and Google Cloud can include multiple accounts. |
+| `collect_cli.py --only github` | The selected provider receives authenticated requests. Other choices are `aws`, `gcloud`, `npm` and `1password`. GitHub can include organizations. AWS checks up to 20 profiles. Google Cloud can list multiple accounts. |
 | `collect_cli.py` | Checks GitHub, AWS, Google Cloud and npm using existing sign-ins. Add `--deep` for repository details or `--1password` for 1Password login metadata. |
 | `check_breaches.py`, `check_2fa.py`, `check_close.py` | Download public lists from Have I Been Pwned, 2FA Directory and JustDeleteMe on GitHub. Each host sees your request. The scripts match sites locally. |
 | `fetch_icons.py` | Uses browser icon caches by default. With `--online`, sites, redirects, linked icon hosts and DuckDuckGo can learn your network address and sites of interest. Add `--no-lookup` to skip DuckDuckGo. Skip the command for letters. |
