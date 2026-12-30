@@ -91,7 +91,9 @@ Run `python3 scripts/build_map.py` to combine approved observations, and again a
 
 - **Site icons.** Skip for letters. With permission to read browser icon stores, use `python3 scripts/fetch_icons.py --offline`. This reads all supported stores unless `--store` selects a specific file. Ask separately before `--online`. It contacts sites, redirects and linked icon hosts, and may ask DuckDuckGo for catalog domains. These requests disclose sites of interest and the network address. Add `--no-lookup` to omit DuckDuckGo. Use `--clear` to remove saved icons.
 
-Give the user the path to `report.html` in the selected output directory. They can open it locally in their browser. It has five tabs and an English / 日本語 switch.
+After the last build, open `report.html` from the selected output directory in the user's default browser yourself, without asking: `open` on macOS, `xdg-open` on Linux, `start ""` on Windows. Do not ask the user to run the command. Showing them the report is not inspecting it. Give the path too. If the command fails, or the run is unattended, give only the path.
+
+The report has five tabs and an English / 日本語 switch.
 
 1. **Overview.** How many services they have, a bar that splits them into stop using, check, keep and no record of use, the connection map, the first three fixes, and "Did you do this?".
 2. **To do.** One card per fix. Its main button does the most direct thing there is: remove access, fix it, close the account, or open the exact page.

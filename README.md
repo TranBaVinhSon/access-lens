@@ -79,7 +79,7 @@ A GitHub check can use just GitHub. For private settings pages, review the page 
 
 ## Read the report
 
-`~/.access-lens/report.html` has five tabs and a switch between English and Japanese.
+The agent opens `~/.access-lens/report.html` in your browser when the audit finishes. It has five tabs and a switch between English and Japanese.
 
 | Tab | What it shows |
 |---|---|
