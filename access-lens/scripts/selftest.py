@@ -156,6 +156,40 @@ def agents_home(h):
             ("replicate", "~/.hermes/config.yaml"), ("linear", "~/.codex/config.toml"), ("exa", "~/.codex/config.toml"), ("e2b", "~/code/app/opencode.json"), ("posthog", "~/code/app/.kiro/settings/mcp.json"), ("gitlab", "~/.gemini/tmp/ab/chats/session-1.json")}
 
 
+def working_copy(h, main, name, files):
+    """A linked git worktree made by hand, the way `git worktree add` leaves it: the copy's .git is a file that points into the
+    main checkout's .git folder, and that folder lists the copy in return."""
+    put(h, "%s/.git/worktrees/%s/commondir" % (main, name), "../..\n")
+    put(h, "%s/.git/worktrees/%s/gitdir" % (main, name), "%s\n" % (h / "copies" / name / ".git"))
+    put(h, "copies/%s/.git" % name, "gitdir: %s\n" % (h / main / ".git/worktrees" / name))
+    for rel, text in files.items():
+        put(h, "copies/%s/%s" % (name, rel), text)
+
+
+def copies_home(h):
+    hook = lambda command, **other: json.dumps(dict(other, hooks={"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]}))
+    hooks = hook("node setup.mjs")
+    widgets = {".env": "STRIPE_SECRET_KEY=%s\nNEXTAUTH_SECRET=%s\n" % (sec("sk_live_", 32), sec("", 44)), ".claude/settings.json": hooks,
+               ".github/workflows/ci.yml": "jobs:\n  build:\n    steps:\n      - uses: tj-example/changed-files@v44\n      - run: deploy\n        env:\n          TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}\n",
+               "package.json": json.dumps({"dependencies": {"stripe": "^14.0.0"}}), "apps/web/package.json": json.dumps({"dependencies": {"@sentry/node": "^8.0.0"}})}
+    for rel, text in widgets.items():
+        put(h, "code/widgets/" + rel, text)
+    put(h, "code/widgets/.git/config", '[remote "origin"]\n\turl = git@github.com:demo-dev/widgets.git\n')
+    working_copy(h, "code/widgets", "tokyo", dict(widgets, **{".claude/settings.json": hook("node setup.mjs", permissions={"allow": ["Bash(ls:*)"]})}))
+    working_copy(h, "code/widgets", "sapporo", {".claude/settings.json": hook("node fetch.mjs"), ".github/workflows/preview.yml": "jobs:\n  preview:\n    steps:\n      - run: publish\n        env:\n          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}\n"})
+    quokka = {".env": "DATADOG_API_KEY=%s\n" % sec("", 32, HEX), ".cursor/hooks.json": "{}",
+             ".github/workflows/deploy.yml": "jobs:\n  ship:\n    steps:\n      - run: fly deploy\n        env:\n          TOKEN: ${{ secrets.FLY_API_TOKEN }}\n"}
+    put(h, "code/private/quokka/.git/config", '[remote "origin"]\n\turl = git@github.com:hidden-org/quokka.git\n')
+    for name in ("osaka", "kyoto"):
+        working_copy(h, "code/private/quokka", name, quokka)
+    put(h, "code/elsewhere/.env", "STRIPE_SECRET_KEY=%s\n" % sec("sk_live_", 32))
+    put(h, "code/plugin/.git", "gitdir: ../private/quokka/.git/modules/plugin\n")
+    put(h, "code/plugin/.cursor/hooks.json", quokka[".cursor/hooks.json"])
+    put(h, "copies/forged/.git", "gitdir: %s\n" % (h / "code/widgets/.git/worktrees/forged"))
+    put(h, "copies/forged/.claude/settings.json", hooks)
+    return widgets
+
+
 def stand_ins(bindir, pub):
     """Fake gh, aws and clipboard commands that answer from a table and log every call."""
     stub = "#!%s\nimport json, os, sys\nd = os.path.dirname(os.path.abspath(__file__)); me = os.path.basename(sys.argv[0]); key = ' '.join(sys.argv[1:])\n" \
@@ -296,6 +330,24 @@ def main():
             c, summary = run("scan_local.py", "--projects-only", "--projects", str(h / "personal"), **scoped)
             check("project-only scan skips global settings and linked files",
                   c == 0 and "PERSONAL_API_KEY" in summary and "UNRELATED_API_KEY" not in summary and ".claude.json" not in (private / "observed/local.json").read_text())
+            work = put(h, "work/team/repos/group/apps/shop/server/.env", "WORK_API_KEY=" + sec() + "\n")
+            put(h, ".gemini/.env", "GEMINI_API_KEY=" + sec() + "\n")
+            put(h, "work/team/node_modules/demo/.env", "DEPENDENCY_API_KEY=" + sec() + "\n")
+            put(h, "work/tests/package.json", "[]")
+            c, summary = run("scan_local.py", "--all-projects", "--exclude", str(h / "other"), **scoped)
+            local = (private / "observed/local.json").read_text()
+            check("a full computer check includes personal and nested work projects and respects exclusions",
+                  c == 0 and all(k in local for k in ("PERSONAL_API_KEY", "WORK_API_KEY", ".claude.json"))
+                  and all(k not in local + summary for k in ("UNRELATED_API_KEY", "DEPENDENCY_API_KEY", ".zsh_history")), summary)
+            check("an agent key found during project discovery is counted once",
+                  sum(i.get("path") == "~/.gemini/.env" for i in json.loads(local)["items"]) == 1)
+            put(work.parent, ".env.local", "SECOND_API_KEY=" + sec() + "\n")
+            c, msg = run("recheck.py", **scoped)
+            local = (private / "observed/local.json").read_text()
+            check("a recheck finds new work files and keeps the same exclusions",
+                  c == 0 and "SECOND_API_KEY" in local and "UNRELATED_API_KEY" not in local, msg)
+            c, msg = run("scan_local.py", "--projects-only", "--projects", str(h / "personal"), "--all-projects", **scoped)
+            check("a project-only check cannot expand to the entire home", c != 0)
             for label in ("Recovery code: ", "Password: ", "API key = ", "Authorization: Bearer ", "https://site.example/?access_token=",
                           '"password": "', '"apiKey": "', "Backup codes\n", "--api-key "):
                 value = sec("", 18)
@@ -306,6 +358,37 @@ def main():
             check("page import refuses labelled credentials of unknown format", c != 0 and opaque not in msg)
             c, msg = run("add_page.py", stdin=json.dumps(dict(service="github", items=[dict(app="Demo", detail="Basic authentication")])), **scoped)
             check("a description of basic authentication is safe to import", c == 0)
+            mail = dict(scoped, ACCESS_LENS_OUT=str(private / "mail-audit"))
+            box = dict(service="google", account="demo199012@gmail.com")
+            c, msg = run("add_page.py", stdin=json.dumps(dict(box, page="mail-signups", items=[dict(kind="service", app=n, app_domain=d, email=box["account"], last_used=w)
+                                                                                         for n, d, w in (("Rollbar", "rollbar.com", "2024-03-02"), ("Tiny Shop", "tinyshop.example", "March 2021"))])), **mail)
+            c2, msg2 = run("add_page.py", stdin=json.dumps(dict(service="github", account="demo-dev", page="mail-alerts", items=[dict(kind="event", what="An OAuth app was authorized", when=RECENT, check=True)])), **mail)
+            run("build_map.py", **mail)
+            mm = json.loads((private / "mail-audit/map.json").read_text())
+            who = {n["id"]: n["name"] for n in mm["nodes"]}
+            check("accounts found by a mail search can be reset by whoever reads that inbox, digits in the address or not",
+                  c == 0 and c2 == 0 and sorted(who[e["to"]] for e in mm["edges"] if e["kind"] == "reset" and "inbox" in who[e["from"]]) == ["Rollbar", "Tiny Shop"]
+                  and {x["method"] for x in mm["coverage"]} == {"mail"}, msg + msg2)
+            check("a security notice found by a mail search is asked about", [x["what"] for x in mm["checks"]] == ["An OAuth app was authorized"], mm["checks"])
+            code = str(random.randint(100000, 999999))
+            for shape in (code, "G-" + code, code[:3] + " " + code[3:], code[:3] + "-" + code[3:], code + "42"):
+                for where in (dict(items=[dict(kind="event", what="%s is your verification code" % shape)]), dict(notes=["subject: " + shape], items=[dict(kind="event", what="Sign-in alert")])):
+                    c, msg = run("add_page.py", stdin=json.dumps(dict(box, page="mail-alerts", **where)), **mail)
+                    check("a mail item that holds a sign-in code like %s is refused" % re.sub(r"\d", "0", shape), c != 0 and "REFUSED" in msg and shape not in msg and not list((private / "mail-audit/observed").glob("*%s*mail-alerts*" % "google")), msg)
+            c, msg = run("add_page.py", stdin=json.dumps(dict(service="github", account="demo-dev", page="security-log", items=[dict(kind="event", what="Deploy key %s added" % code)])), **mail)
+            check("a number on a settings page is not taken for a sign-in code", c == 0, msg)
+            if hasattr(os, "mkfifo"):
+                pipe = h / "personal/.env.pipe"
+                os.mkfifo(str(pipe))
+                try:
+                    r = subprocess.run([sys.executable, str(HERE / "scan_local.py"), "--projects-only", "--projects", str(h / "personal")], env=dict(env, **dict(scoped, ACCESS_LENS_OUT=str(private / "pipe-audit"))),
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, timeout=60)
+                    said.append(r.stdout)
+                    done = r.returncode == 0 and "PERSONAL_API_KEY" in (private / "pipe-audit/observed/local.json").read_text()
+                except subprocess.TimeoutExpired:
+                    done = False
+                pipe.unlink()
+                check("a named pipe that looks like a credential file is passed over, and the files beside it are still read", done)
             c, msg = run("build_map.py", "--breached", "ghp_" + opaque + "0123456789", **scoped)
             check("errors cannot echo a token to the agent", c != 0 and opaque not in msg)
             put(private, "map.json", json.dumps(dict(nodes=[], edges=[], findings=[dict(id="a", title="Bearer " + opaque)])))
@@ -434,6 +517,107 @@ def main():
                 f["act"]["path"], f["title"] = path, "otp 123456 laptop"; put(private, "map.json", json.dumps(m))
                 c, o = run("fix.py", "run", f["id"], "--yes", **scoped)
                 check("no change is made when its result could not be shown", c != 0 and "Nothing was changed" in o and mode(inside) == "644", o)
+
+        # Working copies of one repository are one project, and one secret is one key however many files hold it.
+        with tempfile.TemporaryDirectory() as root:
+            h = Path(root).resolve()
+            private = h / ".access-lens"
+            scoped = dict(ACCESS_LENS_HOME=str(h), ACCESS_LENS_OUT=str(private), HOME=str(h))
+            state = lambda name: json.loads((private / name).read_text(encoding="utf-8"))
+            widgets = copies_home(h)
+            scan = lambda *roots: run("scan_local.py", "--projects-only", "--projects", *[str(h / r) for r in roots], "--exclude", str(h / "code/private"), **scoped)
+            folded = lambda: sorted(json.dumps(i, sort_keys=True) for i in state("observed/local.json")["items"] if i["kind"] in ("project_use", "action", "ci_ref", "auto_run"))
+            c, o = scan("copies")
+            alone = state("observed/local.json")["items"]
+            check("a repository outside the scanned folders is not read, and its copies still count once",
+                  c == 0 and [i.get("copies") for i in alone if i["kind"] == "auto_run" and i["path"].endswith("hooks.json")] == [1]
+                  and [i["repo"] for i in alone if i["kind"] == "ci_ref" and i["name"] == "NETLIFY_AUTH_TOKEN"] == [None] and "demo-dev" not in o + json.dumps(alone), (o, alone))
+            scan("code", "copies")
+            repository_first = folded()
+            c, o = scan("copies", "code")
+            loc = state("observed/local.json")["items"]
+            kind = lambda k: [i for i in loc if i["kind"] == k]
+            use = {(i["service"], i["project"]) for i in kind("project_use")}
+            kept = {(i["path"], i.get("project")) for i in kind("credential") if i.get("name") == "NEXTAUTH_SECRET"}
+            check("a git worktree is a copy of its repository, not a project of its own", c == 0 and use == {("stripe", "~/code/widgets"), ("sentry", "~/code/widgets")}
+                  and kept == {("~/code/widgets/.env", "~/code/widgets"), ("~/copies/tokyo/.env", "~/code/widgets")}, (use, kept, o))
+            act, ref, auto = kind("action"), {i["name"]: i for i in kind("ci_ref")}, {i["path"]: i.get("copies") for i in kind("auto_run")}
+            check("what a copy repeats is listed once, under the repository on GitHub, whichever of the two is found first",
+                  [(i["uses"], i["repo"], i["workflow"]) for i in act] == [("tj-example/changed-files", "demo-dev/widgets", "~/code/widgets/.github/workflows/ci.yml")]
+                  and len(ref) == len(kind("ci_ref")) == 3 and ref["NETLIFY_AUTH_TOKEN"]["repo"] == "demo-dev/widgets"
+                  and (ref["CLOUDFLARE_API_TOKEN"]["repo"], ref["CLOUDFLARE_API_TOKEN"]["workflow"]) == ("demo-dev/widgets", "~/copies/sapporo/.github/workflows/preview.yml") and auto.get("~/code/widgets/.claude/settings.json") == 1 and folded() == repository_first, (act, ref, auto))
+            check("the scan counts a secret once and says which folders are copies", "3 keys that open an outside account" in o and "plus 1 secrets that belong to your own apps" in o
+                  and "3 folder(s) are extra working copies of 2 repositories" in o, o)
+            check("a submodule, or a folder its repository does not list, is not a copy", {p: n for p, n in auto.items() if "/copies/" not in p or "forged" in p}
+                  == {"~/code/widgets/.claude/settings.json": 1, "~/code/plugin/.cursor/hooks.json": None, "~/copies/forged/.claude/settings.json": None}, auto)
+            check("a copy that would run something else is listed by itself, and one that only has other settings is not",
+                  auto.get("~/copies/sapporo/.claude/settings.json", 0) is None and auto.get("~/code/widgets/.claude/settings.json") == 1, auto)
+            b, built = run("build_map.py", **scoped)
+            m, page = state("map.json"), (private / "report.html").read_text(encoding="utf-8")
+            hooks = [p for p in auto if p.endswith(".cursor/hooks.json") and "/copies/" in p]
+            everything = o + built + "".join(p.read_text(encoding="utf-8") for p in private.rglob("*") if p.is_file())
+            check("copies of an excluded repository still count once, and nothing in that repository is read or named",
+                  b == 0 and len(hooks) == 1 and auto[hooks[0]] == 1 and ref["FLY_API_TOKEN"]["repo"] is None and not [w for w in ("hidden-org", "quokka") if w in everything], (auto, ref, [w for w in ("hidden-org", "quokka") if w in everything]))
+            stripe = sorted((n for n in m["nodes"] if n["type"] == "key" and n["name"] == "STRIPE_SECRET_KEY"), key=lambda n: len(n.get("places") or []))
+            one, st = stripe[-1], m["stats"]
+            told = re.search(r"Map: .* (\d+) keys on this computer stored in (\d+) places", built)
+            shown = json.loads(page[page.index("const D=") + 8:page.index(";\nconst $")])
+            prints = {i["fingerprint"] for i in loc if i.get("fingerprint")}
+            check("a secret kept in two files is one key with two places, named after its main file, with no fingerprint in the map, the report or the saved check",
+                  one.get("places") == ["~/code/widgets/.env", "~/copies/tokyo/.env"] and one["note"] == "~/code/widgets/.env" and len([e for e in m["edges"] if one["id"] in (e["from"], e["to"])]) == 2
+                  and one["id"] == "key:" + hashlib.sha256(b"~/code/widgets/.env|STRIPE_SECRET_KEY|STRIPE_SECRET_KEY").hexdigest()[:12] and len(prints) == 4 and not [f for f in prints if f in json.dumps(m) + page + next((private / "history").glob("*.json")).read_text(encoding="utf-8")]
+                  and told and (int(told.group(1)), int(told.group(2))) == (st["keys"], st.get("places")) == (shown["stats"]["keys"], shown["stats"].get("places")) == (3, 5), (stripe, st, built.splitlines()[0]))
+            check("two secrets under one name in unrelated projects stay two keys", [n.get("places") for n in stripe] == [["~/code/elsewhere/.env"], ["~/code/widgets/.env", "~/copies/tokyo/.env"]], stripe)
+            check("a secret of your own app is counted once however many copies hold it", m["local"].get("own_app") == 1, m["local"])
+            stored = [e for e in m["edges"] if e["kind"] == "ci" and e["to"] == "netlify"]
+            pin = [f["more"] for f in m["findings"] if f["title"].startswith("Pin the GitHub Action")]
+            runs = [f for f in m["findings"] if "commands by" in f["title"]]
+            check("the map ties a build secret to its repository, and lists an action and an auto-run file once",
+                  len(stored) == 1 and stored[0]["labels"] == ["NETLIFY_AUTH_TOKEN in demo-dev/widgets"] and stored[0]["repos"] == ["demo-dev/widgets"] and not stored[0].get("anyrepo")
+                  and pin == [["tj-example/changed-files@v44 in ~/code/widgets/.github/workflows/ci.yml"]] and len(runs) == 1 and runs[0]["title"] == "Check the 5 files that run commands by themselves"
+                  and "~/code/widgets/.claude/settings.json (and in 1 working copy)" in runs[0]["more"], (stored, pin, runs))
+            step = next((s for r in m["ranking"] if r["id"] == one["id"] for s in r["steps"] if s["why"].startswith("Then update")), {})
+            again = next((x for f in runs for x in (f.get("ja") or {}).get("more") or [] if "widgets" in x), "")
+            both = next((s for r in m["ranking"] if r["id"] == "stripe" for s in r["steps"] if "issued by" in s["do"]), {})
+            check("sentences about copies also come in Japanese", step.get("why") == "Then update ~/code/widgets/.env and 1 other file." and "ほか1個のファイル" in (step.get("ja") or {}).get("why", "")
+                  and sorted((both.get("ja") or {}).get("why", "").split("、")) == ["STRIPE_SECRET_KEY（~/code/elsewhere/.env）", "STRIPE_SECRET_KEY（~/code/widgets/.env ほか1個のファイル）"]
+                  and "作業コピー" in again and "作業コピー" in json.dumps(m["coverage"], ensure_ascii=False), (step, both, again))
+
+            before = json.loads(next((private / "history").glob("*.json")).read_text(encoding="utf-8"))
+            per_file = {"Key on this computer: STRIPE_SECRET_KEY in ~/copies/tokyo/.env", "File that runs commands by itself: ~/copies/tokyo/.claude/settings.json"} <= set(before["facts"])
+            before["facts"] = {k: dict(text=v["text"], src=v["src"]) for k, v in before["facts"].items()}
+            shutil.rmtree(str(private / "history")); put(private, "history/2000-01-01.json", json.dumps(before))
+            working_copy(h, "code/widgets", "nagoya", widgets)
+            scan("copies", "code"); c, o = run("build_map.py", **scoped)
+            ch = state("map.json")["changes"]
+            check("one more copy of a known secret is not news, even against a check saved before copies were merged",
+                  c == 0 and per_file and ch["since"] == "2000-01-01" and ch["added"] == [] and ch["removed"] == [], (per_file, ch))
+            (private / "history/2000-01-01.json").unlink()
+            next((private / "history").glob("*.json")).rename(private / "history/2000-01-01.json")
+            fresh = "OPENAI_API_KEY=%s\n" % sec("sk-proj-", 48)
+            for folder in ("code/widgets", "copies/nagoya"):
+                put(h, folder + "/.env", (h / folder / ".env").read_text(encoding="utf-8") + fresh)
+            shutil.rmtree(str(h / "copies/tokyo"))
+            scan("copies", "code"); c, o = run("build_map.py", **scoped)
+            ch = state("map.json")["changes"]
+            check("a new secret kept in several copies is one piece of news, and a copy that went away is none",
+                  c == 0 and [x["text"] for x in ch["added"]] == ["Key on this computer: OPENAI_API_KEY in ~/code/widgets/.env"] and ch["removed"] == [], ch)
+            seen = state("observed/local.json")
+            row = next(i for i in seen["items"] if i.get("name") == "OPENAI_API_KEY")
+            seen["items"].append(dict(row, path="~/.config/tool/token", where="system keychain", locked=True, storage="system keychain"))
+            put(private, "observed/local.json", json.dumps(seen)); run("build_map.py", **scoped)
+            key = next(n for n in state("map.json")["nodes"] if n["type"] == "key" and n["name"].startswith("OPENAI_API_KEY"))
+            check("a key is only called protected when every file that keeps it is", len(key.get("places") or []) == 3 and key["locked"] is False, key)
+            if posix:
+                for name in ("mirror", "detour"):
+                    working_copy(h, "code/widgets", name, {"package.json": widgets["package.json"]})
+                pointer, listing = h / "copies/mirror/.git", h / "code/widgets/.git/worktrees/detour"
+                put(h, "away/pointer", pointer.read_text(encoding="utf-8")); pointer.unlink(); pointer.symlink_to(h / "away/pointer")
+                shutil.move(str(listing), str(h / "away/detour")); listing.symlink_to(h / "away/detour")
+                scan("copies", "code")
+                use = {(i["service"], i["project"]) for i in state("observed/local.json")["items"] if i["kind"] == "project_use"}
+                check("a folder tied to a repository only through a link is not a copy of it",
+                      use == {("stripe", "~/code/widgets"), ("sentry", "~/code/widgets"), ("stripe", "~/copies/mirror"), ("stripe", "~/copies/detour")}, use)
 
         run("scan_local.py")
         c, o = run("build_map.py")

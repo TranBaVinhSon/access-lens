@@ -44,7 +44,7 @@ def main():
     o = runs["scan_local"]
     args = ["--projects"] + o["projects"] if o.get("projects") else []
     args += [x for e in o.get("exclude", []) for x in ("--exclude", e)]
-    args += ["--" + k.replace("_", "-") for k in ("projects_only", "agent_logs", "shell_history") if o.get(k)]
+    args += ["--" + k.replace("_", "-") for k in ("projects_only", "all_projects", "agent_logs", "shell_history") if o.get(k)]
     step("scan_local.py", args, 1)
     if "scan_history" in runs:
         h = runs["scan_history"]

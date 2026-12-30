@@ -58,10 +58,10 @@ Apps and websites, both the Active and the Expired tab. Expired apps may keep da
 Sign in with Apple. Every entry is `signs_in: true`. Note in `detail` if a hidden email address is used.
 
 ## Microsoft
-Personal accounts: the consent page. Work or school accounts are the employer's; leave them out.
+Use the consent page for the selected Microsoft account. A managed account may have different controls.
 
 ## X, LinkedIn, Discord, Slack, GitLab, Atlassian, Amazon
-Same idea. For Slack, the apps page shows what is installed in a workspace, which may belong to an employer. Ask first.
+Use the connected apps page for the selected account. Slack lists apps for the whole workspace. Include that page only when the user has selected the workspace and can review it.
 
 ## LINE and Yahoo! JAPAN
 Common in Japan and easy to forget. LINE's list is only in the phone app, so ask for reviewed app names and permissions only.

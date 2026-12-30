@@ -32,7 +32,7 @@ A security page is saved the same way:
 |---|---|
 | `service` | Whose page this is: an id from `assets/services.json` |
 | `account` | Email or username. Required when there is more than one |
-| `page` | The short name from `add_page.py --list` (`main` for a service's first page). Saving the same service, account and page again replaces it. A name starting with `mail` marks facts the user shared from their own mail, which count as hints |
+| `page` | The short name from `add_page.py --list` (`main` for a service's first page). Saving the same service, account and page again replaces it. A name starting with `mail` marks facts from a mail search, which count as hints |
 | `complete` | `true` only if you saw the whole list |
 
 | `kind` | Use for | Direction of access |
