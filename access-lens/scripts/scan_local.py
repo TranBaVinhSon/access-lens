@@ -442,14 +442,79 @@ def git_tracked(path):
 
 
 TF = {"google": "gcp", "google-beta": "gcp", "azurerm": "azure", "azuread": "azure", "mongodbatlas": "mongodb"}
-remotes, uses, actions, refs = {}, {}, {}, {}
+remotes, uses, actions, refs, autos = {}, {}, {}, {}, {}
+scanned, mains, reported_under = [], {}, {}
+
+
+def repository(claimed):
+    """The main checkout that a worktree names, under the name this scan has for it. None unless it is a real repository inside the
+    folders being scanned and not excluded: a pointer must not lead the scan anywhere else. A path that fails the first test is
+    compared as text only, never opened."""
+    for root in scanned:
+        real = os.path.realpath(root)
+        for r in dict.fromkeys((root, real)):
+            if claimed == r or claimed.startswith(os.path.join(r, "")):
+                main = root + claimed[len(r):]
+                git = os.path.join(main, ".git")
+                if not skip(git) and os.path.realpath(main) == real + main[len(root):] and os.path.isdir(git) and not os.path.islink(git):
+                    return main
+    return None
+
+
+def worktree(dp):
+    """True when dp is a linked git worktree, an extra working copy of a repository: its .git is a file that names a folder inside
+    the repository's own .git. Records which checkout the copy is reported under: the repository when the scan may read it, else
+    the first copy seen. A repository that can be read must list the copy too, so a stranger's folder cannot pass for one."""
+    mine = os.path.join(dp, ".git")
+    m = re.fullmatch(r"gitdir:[ \t]*(\S.*?)\s*", read_text(mine, 4096) or "")
+    entry = os.path.normpath(os.path.join(dp, m.group(1))) if m else ""             # <repository>/.git/worktrees/<name>
+    git, kind = os.path.split(os.path.dirname(entry))
+    if kind != "worktrees" or os.path.basename(git) != ".git":
+        return False                                                             # a submodule points into .git/modules
+    claimed = os.path.dirname(git)
+    if claimed not in mains:
+        main = repository(claimed)
+        mains[claimed] = (main or dp, bool(main))
+    main, readable = mains[claimed]
+    if readable:
+        inside = os.path.join(".git", "worktrees", os.path.basename(entry), "gitdir")
+        listed = os.path.join(main, inside)
+        no_link = os.path.realpath(listed) == os.path.join(os.path.realpath(main), inside)
+        back = (read_text(listed, 4096) or "").strip() if no_link and not skip(listed) else ""
+        if not back or os.path.normpath(os.path.join(os.path.dirname(listed), back)) not in (mine, os.path.realpath(mine)):
+            return False
+        git_remote(main)                              # a copy can be walked before its repository, and its rows need the address
+    reported_under[dp] = main
+    return True
+
+
+def canon(p):
+    """The same path in the checkout its working copy is reported under. Every project name goes through here, so the copies of
+    one repository are one project."""
+    p = d = str(p)
+    while d not in reported_under:
+        d, below = os.path.dirname(d), d
+        if d == below:
+            return p
+    return reported_under[d] + p[len(d):]
+
+
+def sight(table, key, p, row):
+    """One row per key, with the files it was found in. The first file supplies the row, unless that was in a working copy and
+    the same thing turns up in the checkout the copies are reported under: then that one is shown."""
+    home, got = canon(p) == p, table.get(key)
+    if not got or home and not got[0]:
+        table[key] = [home, row, (got[2] if got else set()) | {p}]
+    else:
+        got[2].add(p)
 
 
 def git_remote(dp):
     """Which repository a project folder is a copy of. A token written into the address is reported like any other key."""
     config = os.path.join(dp, ".git", "config")
-    if skip(config) or os.path.islink(os.path.dirname(config)) or os.path.islink(config) or not os.path.isfile(config):
+    if dp in remotes or skip(config) or os.path.islink(os.path.dirname(config)) or os.path.islink(config) or not os.path.isfile(config):
         return
+    remotes[dp] = None
     cfg = read_text(config, 500_000) or ""
     for url in re.findall(r"(?m)^\s*url\s*=\s*(\S+)", cfg):
         m = re.match(r"^(?:https?|ssh|git)://(?:([^/@\s]+)@)?([^/:\s]+)(?::\d+)?/(.+?)(?:\.git)?/?$", url) or re.match(r"^(?:([^/@\s]+)@)?([^/:\s]+):(.+?)(?:\.git)?/?$", url)
@@ -461,10 +526,10 @@ def git_remote(dp):
             secret = info.split(":", 1)[-1] if ":" in info else (info if classify(info) else None)
             if secret and len(secret) >= 8 and not PLACEHOLDER.match(secret):
                 c = classify(secret)
-                credential(os.path.join(dp, ".git", "config"), (c and c[0]) or sid, "token written into a git address", (c and c[2]) or "write", secret, name="remote address", where="project file", project=tilde(dp))
-        if sid == "github" and path.count("/") == 1 and dp not in remotes:
+                credential(os.path.join(dp, ".git", "config"), (c and c[0]) or sid, "token written into a git address", (c and c[2]) or "write", secret, name="remote address", where="project file", project=tilde(canon(dp)))
+        if sid == "github" and path.count("/") == 1 and not remotes[dp]:
             remotes[dp] = path
-        items.append(dict(kind="repo", service=sid, host=site(host), repo=path if sid in ("github", "gitlab", "bitbucket") else None, project=tilde(dp)))
+        items.append(dict(kind="repo", service=sid, host=site(host), repo=path if sid in ("github", "gitlab", "bitbucket") else None, project=tilde(canon(dp))))
 
 
 def dependencies(fn, text):
@@ -489,7 +554,7 @@ def dependencies(fn, text):
 
 def project_files(dp, fns, root):
     """Services a project depends on, read from what it installs and how it is deployed. No values are read here, only names."""
-    proj = tilde(root)
+    proj = tilde(canon(root))
     def use(sid, via):
         if sid:
             uses.setdefault((sid, proj), via)
@@ -510,11 +575,11 @@ def project_files(dp, fns, root):
                     use(CAT.from_env_name(name), fn)
         elif dp.replace(os.sep, "/").endswith(".github/workflows") and fn.endswith((".yml", ".yaml")):
             text = read_text(p, 1_000_000) or ""
-            repo = remotes.get(root)
+            repo = remotes.get(canon(root))
             for owner, name, ref in re.findall(r"(?m)^\s*-?\s*uses:\s*['\"]?([\w-]+)/([\w.-]+)(?:/[^@\s'\"]*)?@([\w.\-/]+)", text):
-                actions.setdefault(("%s/%s" % (owner, name), proj), dict(kind="action", uses="%s/%s" % (owner, name), ref=ref[:60], pinned=bool(re.fullmatch(r"[0-9a-f]{40}", ref)), workflow=tilde(p), project=proj, repo=repo))
+                sight(actions, ("%s/%s" % (owner, name), proj), p, dict(kind="action", uses="%s/%s" % (owner, name), ref=ref[:60], pinned=bool(re.fullmatch(r"[0-9a-f]{40}", ref)), workflow=tilde(p), project=proj, repo=repo))
             for name in set(re.findall(r"\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)", text)) - {"GITHUB_TOKEN"}:
-                refs.setdefault((name.upper(), proj), dict(kind="ci_ref", name=name.upper(), repo=repo, project=proj, workflow=tilde(p)))
+                sight(refs, (name.upper(), proj), p, dict(kind="ci_ref", name=name.upper(), repo=repo, project=proj, workflow=tilde(p)))
 
 
 def projects(roots, *, all_depths=False):
@@ -526,11 +591,12 @@ def projects(roots, *, all_depths=False):
         root = os.path.abspath(os.path.expanduser(root))
         if os.path.islink(root):
             linked["folders"].append(tilde(root))
-            continue
-        if not os.path.isdir(root):
+        elif not os.path.isdir(root):
             notes.append("Project folder not found: " + tilde(root))
             complete = False
-            continue
+        else:
+            scanned.append(root)                  # all of them before the first is walked: a copy in one may belong to a repository in another
+    for root in scanned:
         base, gitroots = root.count(os.sep), []
         for dp, dns, files in os.walk(root, onerror=unreadable.append):
             if skip(dp):
@@ -554,6 +620,8 @@ def projects(roots, *, all_depths=False):
             if ".git" in dns:
                 gitroots.append(dp)
                 git_remote(dp)
+            elif ".git" in fns and worktree(dp):
+                gitroots.append(dp)
             project_files(dp, fns, gitroots[-1] if gitroots else dp)
             depth = dp.count(os.sep) - base
             if all_depths or depth < 6:
@@ -562,7 +630,7 @@ def projects(roots, *, all_depths=False):
                 dns.clear()
             if os.path.basename(dp) == ".claude":
                 dns[:] = [x for x in dns if x != "worktrees"]          # copies of the same project, not separate ones
-            proj, settings, auto = tilde(dp), agents.rules_for("project", dp), agents.rules_for("auto", dp)
+            proj, settings, auto = tilde(canon(dp)), agents.rules_for("project", dp), agents.rules_for("auto", dp)
             for fn in fns:
                 p = os.path.join(dp, fn)
                 if re.match(r"^\.env(\..+)?$|^\.dev\.vars$", fn) and not re.search(r"example|sample|template|dist$", fn) and os.path.realpath(p) not in settings_read:
@@ -570,16 +638,27 @@ def projects(roots, *, all_depths=False):
                     env_lines(p, read_text(p) or "", "project file", proj, git_tracked(p))
                 hit = agents.match(settings, fn)
                 if hit:
-                    mcp_servers(p, "project config", None, tilde(Path(dp).parents[hit[1] - 1] if hit[1] else dp))
+                    mcp_servers(p, "project config", None, tilde(canon(Path(dp).parents[hit[1] - 1] if hit[1] else dp)))
                 hit = agents.match(auto, fn)
-                what = hit and agents.runs_by_itself(hit[0], fn, read_text(p) or "")
+                text = read_text(p) or "" if hit else ""
+                what = hit and agents.runs_by_itself(hit[0], fn, text)
                 if what:
-                    items.append(dict(kind="auto_run", detail=what, path=tilde(p), modified=modified(p)))
+                    data = agents.load_json(text) if fn.endswith(".json") else None
+                    runs = json.dumps(data["hooks"], sort_keys=True) if isinstance(data, dict) and data.get("hooks") else text
+                    sight(autos, (canon(p), what, runs), p, dict(kind="auto_run", detail=what, path=tilde(p), modified=modified(p)))
+    for _home, row, files in autos.values():
+        also = sorted({tilde(f) for f in files} - {row["path"]})
+        items.append(dict(row, copies=len(also), also=also) if also else row)
     for (sid, proj), via in sorted(uses.items()):
         items.append(dict(kind="project_use", service=sid, project=proj, via=via))
-    items.extend(actions.values())
-    items.extend(refs.values())
+    workflows = [row for _home, row, _files in actions.values()]
+    items.extend(workflows)
+    items.extend(row for _home, row, _files in refs.values())
     notes.append("Read %d .env files in %d project folder(s)" % (count, len(roots)))
+    extra = {c: main for c, main in reported_under.items() if c != main}
+    if extra:
+        n = len(set(extra.values()))
+        notes.append("%d folder(s) are extra working copies of %d repositor%s, so each repository counts as one project" % (len(extra), n, "y" if n == 1 else "ies"))
     if unreadable:
         notes.append("Could not open %d folder(s) while looking for projects" % len(unreadable))
     if uses:
@@ -587,7 +666,7 @@ def projects(roots, *, all_depths=False):
         for (sid, proj), _v in uses.items():
             by.setdefault(sid, []).append(os.path.basename(proj))
         notes.append("Your projects use %d services: %s" % (len(by), ", ".join("%s (%s)" % (CAT.services[s]["name"], ", ".join(sorted(set(v))[:3]) + ("..." if len(set(v)) > 3 else "")) for s, v in sorted(by.items()))))
-    third = [a for a in actions.values() if a["uses"].split("/")[0] not in ("actions", "github")]
+    third = [a for a in workflows if a["uses"].split("/")[0] not in ("actions", "github")]
     if actions:
         notes.append("GitHub Actions in your workflows: %d from other publishers, %d of them not pinned to a commit" % (len(third), len([a for a in third if not a["pinned"]])))
     return complete and not unreadable and not linked["folders"] and not linked["files"]
@@ -666,8 +745,10 @@ def main():
     lines = ["Saved %s" % tilde(path)]
     allc = [i for i in out if i["kind"] == "credential"]
     creds = [c for c in allc if c.get("role") != "own_app"]
-    lines.append("%d keys that open an outside account (%d of them protected by a keychain or passphrase), plus %d secrets that belong to your own apps" % (
-        len(creds), len([c for c in creds if c["locked"]]), len(allc) - len(creds)))
+    distinct = lambda cs: {c.get("fingerprint") or (c["path"], c["label"], c.get("name")) for c in cs}
+    keys, own, open_ = distinct(creds), distinct(c for c in allc if c.get("role") == "own_app"), distinct(c for c in creds if not c["locked"])
+    lines.append("%d keys that open an outside account (%d of them protected by a keychain or passphrase), plus %d secrets that belong to your own apps%s" % (
+        len(keys), len(keys - open_), len(own), ", stored in %d places in all" % len(allc) if len(allc) > len(keys) + len(own) else ""))
     by = {}
     for c in creds:
         by.setdefault(c["path"], []).append(c)

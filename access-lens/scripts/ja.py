@@ -299,6 +299,13 @@ def tail(extra, seen):
 X = r" Email access includes password-reset links, so it can open other accounts\."
 S = r" Your browser history shows you approved this on \S+\. The settings page will confirm whether it is still connected\."
 N = r"(\d+)"
+
+
+def listed(m):
+    parts = [say(x) for x in m.group(1).split("; ")]
+    return all(parts) and "、".join(parts) + ("、ほか%s件" % m.group(2) if m.group(2) else "")
+
+
 # (pattern, function of the match). Tried in order; a function that returns None passes to the next rule.
 RULES = [(re.compile(p, re.S), f) for p, f in [
     # ---- fix titles
@@ -373,6 +380,7 @@ RULES = [(re.compile(p, re.S), f) for p, f in [
     (r"A key for it is stored in (.+)", lambda m: "%sにこのサービスのキーを保存" % m.group(1)),
     # ---- lists under a fix
     (r"and " + N + r" more", lambda m: "ほか%s件" % m.group(1)),
+    (r"(.+) \(and in " + N + r" working cop(?:y|ies)\)", lambda m: "%s（ほか%s個の作業コピーにもあります）" % m.groups()),
     (r"(.+) \(last used (\d{4})\)", lambda m: "%s（最終使用 %s年）" % m.groups()),
     (r"(.+) \((.+), last used (\d{4})\)", lambda m: "%s（%s、最終使用 %s年）" % m.groups()),
     # ---- steps after a breach
@@ -382,6 +390,7 @@ RULES = [(re.compile(p, re.S), f) for p, f in [
     (r"Replace " + N + r" keys? issued by (.+)", lambda m: "%sが発行した%s個のキーを交換する" % (m.group(2), m.group(1))),
     (r"Update the copy stored in (.+)", lambda m: "%sに保存したコピーを更新する" % m.group(1)),
     (r"Delete this key in (.+)", lambda m: "%sでこのキーを削除する" % m.group(1)),
+    (r"Then update (.+) and " + N + r" other files?\.", lambda m: "その後、%s とほか%s個のファイルを更新してください。" % m.groups()),
     (r"Then update (.+)\.", lambda m: "その後、%s を更新してください。" % (PHRASES.get(m.group(1)) or m.group(1))),
     (r"Check the (.+) security log for anything you don't recognize", lambda m: "%sのセキュリティログに、見覚えのない操作がないか確認する" % m.group(1)),
     (r"Replace the secrets stored in (.+)", lambda m: "%sに保存したシークレットを交換する" % m.group(1)),
@@ -426,6 +435,9 @@ RULES = [(re.compile(p, re.S), f) for p, f in [
     (r"Browser history \((.+)\)", lambda m: "ブラウザ履歴（%s）" % m.group(1)),
     (r"(.+) settings page", lambda m: "%sの設定ページ" % m.group(1)),
     (r"Could not list apps in organization (\S+) \(needs owner access\)", lambda m: "組織 %s のアプリを一覧できませんでした（オーナー権限が必要）" % m.group(1)),
+    (N + r" folder\(s\) are extra working copies of " + N + r" repositor(?:y|ies), so each repository counts as one project", lambda m: "%s個のフォルダーは、%s個のリポジトリの追加の作業コピーです。リポジトリごとに1つのプロジェクトとして数えます" % m.groups()),
+    (r"(.+ in (?:~/|/).*?; .+?)(?: and " + N + r" more)?", listed),
+    (r"(.+) in (~/\S*|/\S+) and " + N + r" other files?", lambda m: "%s（%s ほか%s個のファイル）" % (name(m.group(1)) or m.group(1), m.group(2), m.group(3))),
     (r"(.+) in (~/\S*|/\S+)", lambda m: "%s（%s）" % (name(m.group(1)) or m.group(1), m.group(2))),
 ]]
 

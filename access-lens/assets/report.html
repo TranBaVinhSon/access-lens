@@ -52,7 +52,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
 .kpi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.05rem .7rem;align-items:center;text-align:left;background:var(--card);border:1px solid transparent;border-radius:12px;padding:.85rem .9rem;cursor:pointer}
 .kpi:hover{border-color:var(--ink)}.kpi>i{grid-row:1/3;display:grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:9px;background:var(--bg);color:var(--soft)}.kpi>i .ic{width:1.3rem;height:1.3rem}.kpi.hot>i{background:var(--in);color:#fff}
-.kpi b{font-size:1.6rem;line-height:1.1;font-weight:700;grid-column:2}.kpi span{grid-column:2;font-size:.875rem;color:var(--soft);line-height:1.3}.kpi span small{display:block;font-size:.8125rem;color:var(--intext);font-weight:600}.kpi>.ic{grid-row:1/3;grid-column:3;color:var(--keep);width:1rem;height:1rem}
+.kpi b{font-size:1.6rem;line-height:1.1;font-weight:700;grid-column:2}.kpi span{grid-column:2;font-size:.875rem;color:var(--soft);line-height:1.3}.kpi span small{display:block;font-size:.8125rem;color:var(--intext);font-weight:600}.kpi span small.q{color:var(--soft);font-weight:400}.kpi>.ic{grid-row:1/3;grid-column:3;color:var(--keep);width:1rem;height:1rem}
 #split>p{margin:0 0 .45rem;font-weight:600}
 .split{display:flex;gap:2px;height:28px}
 .sg{border:0;padding:0 .55rem;min-width:8px;border-radius:4px;cursor:pointer;text-align:left;font-size:.8125rem;font-weight:700;overflow:hidden;white-space:nowrap}.sg:hover{filter:brightness(1.08)}
@@ -107,6 +107,7 @@ ol.fixes{list-style:none;margin:0;padding:0;display:grid;gap:.6rem;max-width:64r
 .fix p{margin:.25rem 0 0;color:var(--soft);font-size:.9375rem;overflow-wrap:anywhere}.fix .fx{color:var(--ink);font-weight:500}
 .fix code,.dlg code{display:block;margin:.55rem 0 0;padding:.45rem .65rem;background:var(--bg);border-radius:6px;font:500 .8125rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:nowrap}
 .fix details{margin:.45rem 0 0;font-size:.9375rem;color:var(--soft)}.fix summary{cursor:pointer;color:var(--ink);width:fit-content}.fix ul{margin:.3rem 0 0;padding-left:1.1rem}
+.pl{margin:0;font-size:.875rem;color:var(--soft);overflow-wrap:anywhere}.pl summary{cursor:pointer}.pl ul{margin:.3rem 0 0;padding-left:1.1rem;max-height:11rem;overflow:auto}#answer .pl{margin-top:.5rem}
 .fix .care{display:flex;gap:.4rem;align-items:flex-start;color:var(--ink)}
 .fix.flash{box-shadow:0 0 0 3px var(--read)}.fix.done{opacity:.55}.fix.done .ft strong{text-decoration:line-through}
 .pg{display:flex;align-items:center;gap:.6rem;font-size:.875rem;color:var(--soft)}.meter{width:8rem;height:6px;border-radius:3px;background:var(--line);overflow:hidden;display:block}.meter i{display:block;height:100%;background:var(--ink);border-radius:3px}
@@ -234,7 +235,7 @@ const T={en:{
  stamp:(d,s,n)=>d+(s?" · "+(n?n+" new":"nothing new")+" since "+s:""),
  svcWord:n=>n===1?"service or account":"services and accounts",
  heroUsed:n=>"You used "+n+" of them in the last three months. ",heroOld:n=>n+(n===1?" has":" have")+" not been used for over two years.",
- kFix:n=>(n===1?"thing":"things")+" to fix",kFixSub:n=>n?n+" to do today":"Nothing urgent",kApps:n=>(n===1?"app":"apps")+" that can reach your accounts",kKeys:n=>(n===1?"key":"keys")+" on this computer",kNew:(n,first)=>first?(n===1?"change":"changes")+" to confirm":"new since the last check",
+ kFix:n=>(n===1?"thing":"things")+" to fix",kFixSub:n=>n?n+" to do today":"Nothing urgent",kApps:n=>(n===1?"app":"apps")+" that can reach your accounts",kKeys:n=>(n===1?"key":"keys")+" on this computer",kPlaces:n=>"stored in "+n+" places",kNew:(n,first)=>first?(n===1?"change":"changes")+" to confirm":"new since the last check",
  splitT:"What to do with them",of:(a,b)=>a+" of "+b,
  verd:{stop:"Stop using",check:"Check",keep:"Keep",unknown:"No record of use"},verdShort:{unknown:"No record"},
  when:{high:"Do today",medium:"This week",low:"When you can"},
@@ -294,7 +295,7 @@ const T={en:{
  why:{login:f=>f+" sign-in",ci:f=>"key stored in "+f,keySelf:"opened by this key",key:"key on this computer",reset:"password reset",saved:"saved password",session:"open browser session",mcp:"AI tool connection",direct:"connected",via:f=>"through "+f},
  link:{login:"signs you in to",ci:"holds a key for",holds:"stores",key:"opens",mail:"can read",owns:"includes",reset:"can reset your password at",saved:"has a saved password for",session:"is signed in to",runs:"runs code on",mcp:"is connected to",has:"has access to",can:m=>"can "+m+" in",canIn:(m,l)=>(m?"can "+m:"has access")+" in "+l+" on"},
  howIn:n=>"How would they get into "+n+"?",howRisk:n=>"Why is "+n+" at risk?",thenT:(c,v)=>"If "+c+" "+v+", do this in order",allSteps:n=>"Show all "+n+" steps",
- gapNot:(l)=>"Not checked yet: "+l+". There may be more connections. ",seeCheck:"See what to check",nMore:n=>n+" more",empty:"Nothing on your map yet.",
+ gapNot:(l)=>"Not checked yet: "+l+". There may be more connections. ",seeCheck:"See what to check",nMore:n=>n+" more",alsoIn:(p,n)=>p+" and "+n+" more",empty:"Nothing on your map yet.",
  chgNew:d=>"New since "+d,chgFirst:"This was the first check, so everything is new. The next check will list what changed.",chgNone:d=>"Nothing new since "+d+".",chgGone:d=>"Gone since "+d,
  chgYou:"Removed by you",chgYouNote:"Left off the map since you removed it. It is confirmed for good when that provider's page is read again.",actT:"Other recent activity",showAll:n=>"Show all "+n,
  watchNot:"Sign-in history not read yet: ",pastT:"Past breaches of services you use",pastSome:"If your password there is older than the breach, change it. ",pastNone:n=>"None of the "+n+" listed breaches involve these services. ",pastSrc:"Source: Have I Been Pwned",pastMiss:". It often misses incidents where only a vendor's integration tokens were stolen.",
@@ -306,7 +307,7 @@ ja:{
  stamp:(d,s,n)=>d+(s?" · "+s+" 以降 "+(n?"新規 "+n+" 件":"新しい変更なし"):""),
  svcWord:()=>"個のサービスとアカウント",
  heroUsed:n=>"このうち "+n+" 個を直近3か月以内に使っています。",heroOld:n=>n+" 個は2年以上使っていません。",
- kFix:()=>"対応が必要な項目",kFixSub:n=>n?"今日中に "+n+" 件":"急ぎの項目なし",kApps:()=>"アカウントにアクセスできるアプリ",kKeys:()=>"このパソコン上のキー",kNew:(n,first)=>first?"確認してほしい変更":"前回の確認以降の新規",
+ kFix:()=>"対応が必要な項目",kFixSub:n=>n?"今日中に "+n+" 件":"急ぎの項目なし",kApps:()=>"アカウントにアクセスできるアプリ",kKeys:()=>"このパソコン上のキー",kPlaces:n=>n+" か所に保存",kNew:(n,first)=>first?"確認してほしい変更":"前回の確認以降の新規",
  splitT:"それぞれどうするか",of:(a,b)=>b+" 件中 "+a+" 件",
  verd:{stop:"利用をやめる",check:"要確認",keep:"そのまま",unknown:"使用記録なし"},verdShort:{unknown:"記録なし"},
  when:{high:"今日中に",medium:"今週中に",low:"時間のあるときに"},
@@ -366,7 +367,7 @@ ja:{
  why:{login:f=>f+" サインイン",ci:f=>f+" にキーを保存",keySelf:"このキーで開く",key:"このパソコン上のキー",reset:"パスワード再設定",saved:"保存済みパスワード",session:"開いているブラウザセッション",mcp:"AIツールの接続",direct:"連携中",via:f=>f+" 経由"},
  link:{login:"サインイン",ci:"キーを保持",holds:"保存",key:"開ける",mail:"メールを読める",owns:"含む",reset:"パスワードを再設定できる",saved:"パスワードを保存",session:"サインイン中",runs:"コードを実行",mcp:"接続",has:"アクセス可",can:m=>m,canIn:(m,l)=>(m||"アクセス可")+"（"+l+"）"},
  howIn:n=>n+" にはどうやって侵入される？",howRisk:n=>"なぜ "+n+" が危険？",thenT:(c,v)=>c+"が"+v+"場合は、この順に対応",allSteps:n=>"全 "+n+" ステップを表示",
- gapNot:(l)=>"未確認："+l+"。ほかにも連携があるかもしれません。",seeCheck:"確認するものを見る",nMore:n=>"ほか "+n+" 件",empty:"マップにはまだ何もありません。",
+ gapNot:(l)=>"未確認："+l+"。ほかにも連携があるかもしれません。",seeCheck:"確認するものを見る",nMore:n=>"ほか "+n+" 件",alsoIn:(p,n)=>p+" ほか "+n+" か所",empty:"マップにはまだ何もありません。",
  chgNew:d=>d+" 以降の新規",chgFirst:"今回が初回の確認のため、すべてが新規です。次回の確認から、変わった点を表示します。",chgNone:d=>d+" 以降、新しい変更はありません。",chgGone:d=>d+" 以降になくなったもの",
  chgYou:"あなたが解除したもの",chgYouNote:"解除したのでマップから外しています。その提供元のページをもう一度読み取ると確定します。",actT:"そのほかの最近の操作",showAll:n=>"すべて表示（"+n+"）",
  watchNot:"サインイン履歴が未読み取り：",pastT:"利用中のサービスの過去の漏えい",pastSome:"そのサービスのパスワードが漏えいより前のものなら、変更してください。",pastNone:n=>"掲載されている "+n+" 件の漏えいに、該当するサービスはありません。",pastSrc:"出典：Have I Been Pwned",pastMiss:"。ベンダーの連携トークンだけが盗まれた事例は、掲載されないことがよくあります。",
@@ -387,6 +388,8 @@ const cap=s=>s?s[0].toUpperCase()+s.slice(1):s,low=s=>s?s[0].toLowerCase()+s.sli
 const real=n=>n.type==="account"||n.type==="service",own=id=>id.split("#")[0],LV={identity:0,read:1,write:2,admin:3,full:4};
 const SVC=D.nodes.filter(real),MINOR=SVC.filter(n=>n.minor),hits=r=>r.reach.filter(x=>real(N[x.id]));
 const nm=n=>tx(n,"name")+(real(n)&&n.note&&D.nodes.some(m=>m!==n&&m.name===n.name)?" ("+n.note+")":"");
+const kfile=n=>{const p=tx(n,"note")||"",m=(n.places||[]).length-1;return p&&m>0?t("alsoIn",p,m):p};
+const kplaces=n=>{const more=(n.places||[]).slice(1);return more.length?h("details",{class:"pl"},h("summary",{},kfile(n)),h("ul",{},more.map(p=>h("li",{},p)))):h("p",{class:"pl"},kfile(n))};
 const cls=l=>l==="full"||l==="admin"?"full":l==="write"?"write":"read";
 const state=x=>!x.possible&&(x.level==="full"||x.level==="admin")?"in":"risk";
 const FBE={};D.findings.forEach(f=>(f.edges||[]).forEach(i=>FBE[i]=FBE[i]||f));
@@ -403,7 +406,7 @@ const imeans=it=>[...new Set(it.edges.flatMap(e=>e.kind==="mail"?[t("readMail")]
 const ilevel=it=>it.kind==="signin"?t("signsIn"):it.edges.every(e=>e.unknown)?t("notChecked"):t("level."+it.level);
 const irm=it=>it.edges.find(e=>e.rm&&e.kind!=="mail")||it.edges.find(e=>e.rm);
 const ifix=it=>it.edges.map(e=>FBE[e.id]).find(Boolean);
-const isub=it=>{const e=it.edges[0];if(it.kind==="signin")return t("signin");if(it.kind==="key")return tx(it.other,"note")||t("keyHere");if(it.kind==="stored")return (tx(e,"labels")||[])[0]||t("keyStored");
+const isub=it=>{const e=it.edges[0];if(it.kind==="signin")return t("signin");if(it.kind==="key")return kfile(it.other)||t("keyHere");if(it.kind==="stored")return (tx(e,"labels")||[])[0]||t("keyStored");
  const m=imeans(it)[0],sc=it.edges.map(x=>x.limited).find(Boolean);return (sc?sc.replace(/\/$/,"")+" · ":"")+(m?cap(m):ilevel(it))};
 const wcls=it=>it.kind==="signin"||it.kind==="key"||it.kind==="stored"?"signin":cls(it.level);
 
@@ -502,12 +505,12 @@ let MF=null,MP=0,MS=null;
 function secondCell(x){return x.second==="off"?h("span",{class:"off"},t("off")):x.second==="unknown"?h("span",{},t("notSeen"),x.hint?h("small",{},tx(x,"hint")):null):x.second==="covered"?h("span",{},t("sameAs",x.also)):h("span",{class:"on"},t("kind."+x.second)||t("kind.yes"),x.sure?null:h("small",{},t("seenHist",x.seen?day(x.seen):"")))}
 function sumSection(){const s=D.stats||{},b={},v=s.verdicts||{},fx=s.fixes||{},open=D.findings.filter(f=>!isDone(f)),nf=open.length,hi=open.filter(f=>f.severity==="high").length;(s.buckets||[]).forEach(x=>b[x.key]=x.n);
  const total=s.services||SVC.length,recent=(b.month||0)+(b.quarter||0),first=(D.changes||{}).first,nw=(D.checks||[]).filter(x=>x.new).length;
- const kpi=(icon,num,label,go,hot,sub)=>h("button",{type:"button",class:"kpi"+(hot?" hot":""),on:{click:go}},h("i",{},ic(icon)),h("b",{},String(num)),h("span",{},label,sub?h("small",{},sub):null),ic("right"));
+ const kpi=(icon,num,label,go,hot,sub,quiet)=>h("button",{type:"button",class:"kpi"+(hot?" hot":""),on:{click:go}},h("i",{},ic(icon)),h("b",{},String(num)),h("span",{},label,sub?h("small",quiet?{class:"q"}:{},sub):null),ic("right"));
  const ks=["stop","check","keep","unknown"].filter(k=>v[k]),tot=ks.reduce((a,k)=>a+v[k],0),split=h("div",{id:"split"}),toSvc=k=>{SV="list";fv=k;fb=null;show("svc")};
  if(tot)split.append(h("p",{},t("splitT")),h("div",{class:"split"},ks.map(k=>h("button",{type:"button",class:"sg "+k,style:"flex:"+v[k]+" 1 0","aria-label":t("verd."+k)+": "+t("of",v[k],tot),title:t("verd."+k)+": "+t("of",v[k],tot)+" ("+Math.round(100*v[k]/tot)+"%)",on:{click:()=>toSvc(k)}},h("span",{},Math.round(100*v[k]/tot)+"%")))),
   h("div",{class:"lgs"},ks.map(k=>h("button",{type:"button",class:"lgb",on:{click:()=>toSvc(k)}},h("i",{class:"sw "+k}),ic(VIC[k]),h("span",{},t("verd."+k)),h("b",{},String(v[k]))))));
  const sec=h("section",{id:"sum"},h("div",{class:"hero"},h("p",{class:"big"},h("b",{},String(total)),h("span",{},t("svcWord",total))),h("p",{},(recent?t("heroUsed",recent):"")+(b.old?t("heroOld",b.old):""))),
-  split,h("div",{class:"kpis"},kpi("shield",nf,t("kFix",nf),()=>show("todo"),hi>0,hi?t("kFixSub",hi):null),kpi("link",s.apps||0,t("kApps",s.apps||0),()=>{SV="conn";show("svc")}),kpi("key",s.keys||0,t("kKeys",s.keys||0),()=>{if(N.device)WCUR="device";show("what")}),kpi("eye",nw,t("kNew",nw,first),()=>show("chg"))));
+  split,h("div",{class:"kpis"},kpi("shield",nf,t("kFix",nf),()=>show("todo"),hi>0,hi?t("kFixSub",hi):null),kpi("link",s.apps||0,t("kApps",s.apps||0),()=>{SV="conn";show("svc")}),kpi("key",s.keys||0,t("kKeys",s.keys||0),()=>{if(N.device)WCUR="device";show("what")},false,s.places>s.keys?t("kPlaces",s.places):null,true),kpi("eye",nw,t("kNew",nw,first),()=>show("chg"))));
  requestAnimationFrame(()=>sec.querySelectorAll(".sg").forEach(g=>{const sp=g.firstChild;sp.hidden=false;sp.hidden=sp.offsetWidth+18>g.clientWidth}));return sec}
 function mapSection(){const sec=h("section",{id:"mapsec"}),cnt=n=>conn(n.id).inn.length+conn(n.id).out.length,cand=SVC.filter(n=>cnt(n)).sort((a,b)=>(b.type==="account")-(a.type==="account")||cnt(b)-cnt(a)||b.crit-a.crit);
  sec.append(h("div",{class:"sh"},h("h2",{},ic("link"),t("mapT"))),h("p",{class:"note"},t("mapNote")));if(!cand.length){sec.append(h("p",{class:"empty card"},t("empty")));return sec}
@@ -525,7 +528,7 @@ function mapSection(){const sec=h("section",{id:"mapsec"}),cnt=n=>conn(n.id).inn
   insp.replaceChildren(...kids(h("div",{class:"ihd"},av(o,"lg"),h("b",{},nm(o)),h("small",{},nm(from)+" → "+nm(to))),h("dl",{class:"kv"},kv),
    means.length&&it.kind==="access"?[h("p",{class:"cap"},t("itCan")),h("div",{class:"tags"},means.map(m=>h("span",{class:"tag"},cap(m))))]:null,
    it.kind==="stored"&&(tx(e,"labels")||[]).length?h("div",{class:"tags"},[...new Set(it.edges.flatMap(x=>tx(x,"labels")||[]))].slice(0,8).map(m=>h("span",{class:"tag"},m))):null,
-   it.kind==="key"&&tx(o,"note")?h("p",{style:"margin:0;font-size:.875rem;color:var(--soft);overflow-wrap:anywhere"},tx(o,"note")):null,
+   it.kind==="key"&&tx(o,"note")?kplaces(o):null,
    fd?h("div",{class:"warn"+(fd.verdict==="stop"||fd.severity==="high"?" stop":"")},h("b",{},tx(fd,"say")||tx(fd,"title")),tx(fd,"why")):null,
    h("div",{class:"acts"},rm?h("button",{type:"button",class:"btn "+(fd&&(fd.verdict==="stop"||fd.severity==="high")?"danger":"pri"),on:{click:()=>removeDlg({e:rm,f:fd})}},ic("unlink"),t(it.kind==="signin"?"rmSignin":it.kind==="key"?"rmKey":"rmAccess")):null,
     real(o)&&R[o.id]&&hits(R[o.id]).length?h("button",{type:"button",class:"btn",on:{click:()=>{WCUR=o.id;show("what")}}},ic("target"),t("whatIf",nm(o))):null,
@@ -570,7 +573,7 @@ function vSvc(){const s=D.stats||{},sec=h("section",{}),seg=h("div",{class:"seg"
   const cell=n=>h("td",{},h("span",{class:"who"},av(n),h("span",{},nm(n))));
   sec.append(rows.length?h("div",{class:"scroll"},h("table",{},h("thead",{},h("tr",{},[t("th.from"),t("th.to"),t("th.access"),t("th.can"),t("th.last"),""].map(x=>h("th",{},x)))),h("tbody",{},rows.slice(0,400).map(e=>h("tr",{},cell(N[e.from]),h("td",{},nm(N[own(e.to)])+(e.limited?" ("+e.limited.replace(/\/$/,"")+")":"")),
    h("td",{},h("span",{class:"chip "+(e.kind==="login"?"ok":cls(e.level))},e.kind==="login"?t("signsIn"):e.unknown?t("notChecked"):t("level."+e.level))),
-   h("td",{},e.kind==="mail"?cap(t("readMail")):(tx(e,"means")||[]).map(cap).join(LANG==="ja"?"、":"; ")||(tx(e,"labels")||[]).join(", ")||(N[e.from].type==="key"?tx(N[e.from],"note"):"")||""),h("td",{},e.last_used?rel(e.last_used):""),
+   h("td",{},e.kind==="mail"?cap(t("readMail")):(tx(e,"means")||[]).map(cap).join(LANG==="ja"?"、":"; ")||(tx(e,"labels")||[]).join(", ")||(N[e.from].type==="key"?kfile(N[e.from]):"")||""),h("td",{},e.last_used?rel(e.last_used):""),
    h("td",{class:"r"},e.rm?h("button",{type:"button",class:"btn sm",on:{click:()=>removeDlg({e})}},t("remove")):null)))))):h("p",{class:"empty card"},t("empty")));return sec}
  if(SV==="sign"){const rows=D.signin||[];sec.append(h("p",{class:"note"},t("signNote")));
   const how=x=>[x.password?t("password")+(x.password==="vault"?t("inVault"):t("inBrowser")):null,x.also?t("viaSign",x.also):null].filter(Boolean).join(LANG==="ja"?"、":", ");
@@ -605,7 +608,7 @@ function vWhat(){const sec=h("section",{id:"hack"}),pick=h("div",{id:"pick",role
  const TOP=D.ranking.filter(r=>(real(N[r.id])||N[r.id].type==="device")&&hits(r).length).slice(0,6);
  const bar=r=>{const a=hits(r),i=a.filter(x=>state(x)==="in").length,w=n=>"width:"+(100*n/Math.max(1,SVC.length))+"%";return h("span",{class:"bar","aria-hidden":"true"},h("i",{class:"in",style:w(i)}),h("i",{class:"risk",style:w(a.length-i)}))};
  TOP.forEach(r=>pick.append(h("button",{type:"button","data-id":r.id,on:{click:()=>go(r.id)}},h("span",{class:"pn"},av(N[r.id]),h("span",{},nm(N[r.id]))),bar(r))));
- const og=(label,f)=>{const o=D.ranking.filter(r=>f(N[r.id])&&!TOP.includes(r)).map(r=>N[r.id]).sort((a,b)=>nm(a).localeCompare(nm(b)));return o.length?h("optgroup",{label},o.map(n=>h("option",{value:n.id},nm(n)+(n.type==="key"&&n.note?", "+n.note:"")))):null};
+ const og=(label,f)=>{const o=D.ranking.filter(r=>f(N[r.id])&&!TOP.includes(r)).map(r=>N[r.id]).sort((a,b)=>nm(a).localeCompare(nm(b)));return o.length?h("optgroup",{label},o.map(n=>h("option",{value:n.id},nm(n)+(n.type==="key"&&n.note?", "+kfile(n):"")))):null};
  const se=h("select",{"aria-label":t("other"),on:{change:e=>e.target.value&&go(e.target.value)}},h("option",{value:""},t("other")),og(t("og.svc"),n=>real(n)||n.type==="device"),og(t("og.key"),n=>n.type==="key"),og(t("og.pkg"),n=>n.type==="package"));pick.append(se);
  Object.keys(T.en.groups).forEach(g=>{const a=SVC.filter(n=>n.group===g&&!n.minor).sort((x,y)=>y.crit-x.crit||nm(x).localeCompare(nm(y)));if(!a.length)return;
   wall.append(h("div",{class:"row"},h("h3",{},t("groups."+g)),h("div",{class:"tiles"},a.map(n=>Tl[n.id]=h("button",{type:"button",class:"tile",title:nm(n)+(n.guess?" ("+t("guess")+")":n.data?": "+tx(n,"data"):""),on:{click:()=>{if(Tl[n.id].dataset.s){howEl.classList.add("on");how(n.id)}}}},av(n),h("b",{},nm(n)),h("span",{class:"w"}))))))});
@@ -614,7 +617,7 @@ function vWhat(){const sec=h("section",{id:"hack"}),pick=h("div",{id:"pick",role
  const why=(x,src)=>{const e=D.edges[x.path[x.path.length-1]],f=N[e.from],fn=nm(f);return e.kind==="login"?t("why.login",fn):e.kind==="ci"?t("why.ci",fn):e.kind==="key"?(f.id===src?t("why.keySelf"):t("why.key")):["reset","saved","session","mcp"].includes(e.kind)?t("why."+e.kind):f.id===src?t("why.direct"):t("why.via",fn)};
  const VERBS=/^(read|change|control|manage|send|post|create|delete|use|push|publish|search|view|see|edit|write|name)\b/i;
  const link=e=>{const m=LANG==="ja"?(tx(e,"means")||[])[0]:(e.means[0]&&VERBS.test(e.means[0])?low(e.means[0]):null);if(e.kind==="grant"&&e.limited)return t("link.canIn",m,e.limited.replace(/\/$/,""));return ["login","ci","holds","key","mail","owns","reset","saved","session","runs","mcp"].includes(e.kind)?t("link."+e.kind):m?t("link.can",m):t("link.has")};
- const where=n=>n.type==="key"&&n.note?h("b",{title:n.note},nm(n)):h("b",{},nm(n));
+ const where=n=>n.type==="key"&&n.note?h("b",{title:kfile(n)},nm(n)):h("b",{},nm(n));
  function how(id){const x=R[cur].reach.find(y=>y.id===id);for(const k in Tl)Tl[k].setAttribute("aria-pressed",k===id);if(!x)return;const s=state(x),c=[h("b",{class:"start"},nm(N[cur]))];
   x.path.forEach((i,j)=>{const e=D.edges[i],b=where(N[e.to]);if(j===x.path.length-1)b.className=s;c.push(h("span",{},link(e)+" →"),b)});howEl.replaceChildren(h("p",{},s==="in"?t("howIn",nm(N[id])):t("howRisk",nm(N[id]))),h("div",{class:"chain"},c))}
  function go(id){cur=WCUR=id;const r=R[id],n=N[id],a=hits(r),inn=a.filter(x=>state(x)==="in"),risk=a.filter(x=>state(x)==="risk"),list=q=>q.length<=3?and(q.map(x=>nm(N[x.id]))):t("nSvc",q.length);
@@ -623,7 +626,7 @@ function vWhat(){const sec=h("section",{id:"hack"}),pick=h("div",{id:"pick",role
   else{if(inn.length)bits.push(t("getInto"),h("span",{class:"cin"},list(inn)),". ");if(risk.length)bits.push(h("span",{class:"crisk"},inn.length&&risk.length>3?t("moreN",risk.length):list(risk)),t("atRisk",risk.length))}
   if(!a.length)bits.push(r.unread?t("unknownYet"):t("nothingFalls"));
   answer.replaceChildren(h("p",{class:"lead"},t("lead",called(n),verb(n),n.ci?t("xCi"):n.type==="package"&&!n.browser?t("xPkg"):"")),h("h2",{},bits),
-   h("small",{},n.locked?t("locked",t("storage")[n.storage||"passphrase"]||n.storage||t("storage.passphrase")):risk.length?t("riskMeans"):!a.length&&r.unread?t("unreadNote"):!a.length&&n.data?t("wouldHave",tx(n,"data")):""));
+   h("small",{},n.locked?t("locked",t("storage")[n.storage||"passphrase"]||n.storage||t("storage.passphrase")):risk.length?t("riskMeans"):!a.length&&r.unread?t("unreadNote"):!a.length&&n.data?t("wouldHave",tx(n,"data")):""),...kids(n.type==="key"&&(n.places||[]).length>1?kplaces(n):null));
   const by={};a.forEach(x=>by[x.id]=x);for(const k in Tl){const el=Tl[k];el.style.transition="none";el.className="tile";el.dataset.s="";el.querySelector(".w").textContent=""}void wall.offsetWidth;
   for(const k in Tl){const el=Tl[k],x=by[k];el.style.transition="";el.setAttribute("aria-pressed","false");if(k===id){el.classList.add("start");el.querySelector(".w").textContent=t("hacked");continue}if(!x){el.setAttribute("aria-label",nm(N[k])+", "+t("safe"));continue}
    const s=state(x),w=why(x,id);el.dataset.s=s;el.setAttribute("aria-label",nm(N[k])+", "+(s==="in"?t("getIn"):t("risk"))+", "+w);el.style.transitionDelay=Math.min(3,x.path.length-1)*280+"ms";el.classList.add(s);el.querySelector(".w").textContent=w}

@@ -15,8 +15,9 @@ NAME = {v: k for k, v in LEVELS.items()}
 REAL = ("account", "service")
 GROUP = dict(money="money", shopping="money", code="code", cloud="code", data="code", monitoring="code", work="work", files="work", ai="work", communication="work", passwords="work")
 LISTS = ("scopes", "means", "labels", "sources", "repos")
+LEFT_BEHIND = ("shell history", "AI transcript")
 nodes, edges, findings, coverage, dropped, activity, autorun = {}, {}, [], [], [], [], []
-accounts, domains, tally = collections.defaultdict(set), {}, collections.Counter()
+accounts, domains, tally, held = collections.defaultdict(set), {}, collections.Counter(), collections.defaultdict(list)
 
 
 def age(d):
@@ -461,7 +462,8 @@ def ingest():
              "%s the newest version of a package every time. If someone takes over %s, their code runs on your computer when %s starts." % ("It fetches" if one else "They fetch", it["package"] if one else "one of them", it["client"] if one else "the AI tool"),
              "Write the version after the name, like %s@1.2.3, in %s." % (it["package"], it["path"]), p, None, [] if one else ["%s (%s) in %s" % (i["name"], i["package"], i["path"]) for i, _p in unpinned], rank=3)
     if autorun:
-        n, paths = len(autorun), [a["path"] for a in autorun]
+        also = lambda a: " (and in %d working cop%s)" % (a["copies"], "y" if a["copies"] == 1 else "ies") if a.get("copies") else ""
+        n, paths = len(autorun), [a["path"] + also(a) for a in autorun]
         find("low", "Check the %s that run%s commands by %s" % ("file" if n == 1 else "%d files" % n, "s" if n == 1 else "", "itself" if n == 1 else "themselves"),
              "Coding tools run these when you open the project. Attackers plant files like this in repositories, though these may well be yours.", "Open each one and check that you recognize the command.", None, None,
              paths[:8] + (["and %d more" % (n - 8)] if n > 8 else []), rank=3)
@@ -488,62 +490,78 @@ def ingest():
 
 
 def keys(creds, cli, pub, device, awsaccess):
-    places, tracked, loose, plain = collections.defaultdict(list), collections.defaultdict(list), set(), []
+    tracked, loose, plain, shared, own, found = collections.defaultdict(list), set(), [], [], set(), collections.defaultdict(list)
+    secret = lambda it: it.get("fingerprint") or (it["path"], it["label"], it.get("name"))
+    home_first = lambda row: (row[0]["where"] in LEFT_BEHIND, len(row[0]["path"]), row[0]["path"])
+    key_id = lambda it: "key:" + hashlib.sha256(("%s|%s|%s" % (it["path"], it["label"], it.get("name"))).encode()).hexdigest()[:12]      # never from the fingerprint: it is keyed anew each run, so the id would change on every scan
     for it, src in creds:
         if it.get("role") == "own_app":
-            tally["own_app"] += 1                     # session and sign-in secrets of the user's own apps: they open no outside account
-            continue
+            own.add(secret(it))                       # session and sign-in secrets of the user's own apps: they open no outside account
+        elif it["level"] != "identity":
+            found[secret(it)].append((it, src))
+    if own:
+        tally["own_app"] = len(own)
+    def opens(it):
+        """Which service a stored key belongs to, how far it reaches there, and what to call it. Marks a GitHub SSH key as found here."""
         sid, level = it.get("service"), it["level"]
-        if level == "identity":
-            continue
         gone = pub.get(it["public_key_id"]) if it.get("public_key_id") else None
         if it.get("ssh_key") and gone:
             sid, level = "github", "read" if gone[1].get("read_only") else "write"
             gone[1]["here"] = True
-        kid = "key:" + hashlib.sha256(("%s|%s|%s" % (it["path"], it["label"], it.get("name"))).encode()).hexdigest()[:12]
         svc_name = CAT.services[sid]["name"] if sid else it.get("guess")
-        title = it["label"] if not svc_name or svc_name.split(" ")[0].lower() in it["label"].lower() else "%s (%s)" % (it["label"], svc_name)
-        add(kid, type="key", name=title, service=sid, note=it["path"], locked=it.get("locked"), storage=it.get("storage"), where=it["where"], modified=it.get("modified"))
-        edge(device, kid, "holds", "full", locked=it.get("locked") or None, sources=src)
-        target = node(sid) if sid else node(None, name=it["guess"], guess=True) if it.get("guess") else None
-        if target:
-            lv, sc, means, code = level, [], [], True
-            if "CLI login" in it["label"] and target in cli:
-                lv, sc, means = cli[target]
-            if sid == "aws" and it["label"].startswith("AWS key") and target in awsaccess:
-                lv, means = awsaccess[target]
-            edge(kid, target, "key", lv, code=code, scopes=sc, means=means, sources=src)
-        if it.get("fingerprint"):
-            places[it["fingerprint"]].append((kid, it))
-        path, u = it["path"], page_url(sid, "token", "key")
-        if it.get("tracked_by_git"):
-            tracked[path].append((kid, it.get("name") or title))
-        if it.get("readable_by_others") and it["where"] in ("file", "AI tool config") and path not in loose:
-            loose.add(path)
-            find("low", "Make %s private" % path, "Other users of this computer can read it.", "Run: chmod 600 %s" % path, kid, rank=1, act=dict(do="chmod", path=path))
-        if it.get("ssh_key") and not it.get("locked"):
-            find("medium", "Add a passphrase to %s" % it["label"], "Anything running on this computer can copy and use it.", "Run: ssh-keygen -p -f %s" % path, kid, rank=3.5)
-        if it["where"] == "shell history":
-            find("high", "Replace the %s key you typed in a command" % (svc_name or "secret"), "Commands you type are kept in a plain file, %s, which credential stealers read first." % path, "Check that nothing still uses it, replace it, then delete that line from the file.", kid, u, rank=80)
-        if it["where"] == "AI tool config":
-            plain.append((kid, title, path))
-        if "git address" in it["label"]:
-            find("medium", "Take the token out of the git address in %s" % it.get("project", path), "It sits in plain text in .git/config and is shown whenever the address is printed, including in logs.",
-                 "Set the address again without it (git remote set-url origin https://...), sign in with gh auth login or SSH instead, then replace the token.", kid, rank=3.8)
+        return sid, level, svc_name, it["label"] if not svc_name or svc_name.split(" ")[0].lower() in it["label"].lower() else "%s (%s)" % (it["label"], svc_name)
+    stored = collections.defaultdict(list)
+    for rows in found.values():                       # two secrets written under one name in one file stay one key
+        stored[key_id(min(rows, key=home_first)[0])].extend(rows)
+    for kid, rows in stored.items():
+        rows.sort(key=home_first)
+        home, paths, locked = rows[0][0], list(dict.fromkeys(it["path"] for it, _s in rows)), all(it.get("locked") for it, _s in rows)
+        sid, _level, _svc, title = opens(home)
+        add(kid, type="key", name=title, service=sid, note=home["path"], places=paths, locked=locked, storage=home.get("storage"), where=home["where"],
+            modified=max((it["modified"] for it, _s in rows if it.get("modified")), default=None))
+        edge(device, kid, "holds", "full", locked=locked or None, sources=[s for _it, src in rows for s in src])
+        if len(paths) > 1:
+            shared.append((kid, next((it["name"] for it, _s in rows if it.get("name")), title)))
+        for it, src in rows:
+            (sid, level, svc_name, title), path = opens(it), it["path"]
+            fact = "Key on this computer: %s in %s" % (title, path)
+            if fact not in held[kid]:
+                held[kid].append(fact)
+            target = node(sid) if sid else node(None, name=it["guess"], guess=True) if it.get("guess") else None
+            if target:
+                lv, sc, means, code = level, [], [], True
+                if "CLI login" in it["label"] and target in cli:
+                    lv, sc, means = cli[target]
+                if sid == "aws" and it["label"].startswith("AWS key") and target in awsaccess:
+                    lv, means = awsaccess[target]
+                edge(kid, target, "key", lv, code=code, scopes=sc, means=means, sources=src)
+            u = page_url(sid, "token", "key")
+            if it.get("tracked_by_git"):
+                tracked[path].append((kid, it.get("name") or title))
+            if it.get("readable_by_others") and it["where"] in ("file", "AI tool config") and path not in loose:
+                loose.add(path)
+                find("low", "Make %s private" % path, "Other users of this computer can read it.", "Run: chmod 600 %s" % path, kid, rank=1, act=dict(do="chmod", path=path))
+            if it.get("ssh_key") and not it.get("locked"):
+                find("medium", "Add a passphrase to %s" % it["label"], "Anything running on this computer can copy and use it.", "Run: ssh-keygen -p -f %s" % path, kid, rank=3.5)
+            if it["where"] == "shell history":
+                find("high", "Replace the %s key you typed in a command" % (svc_name or "secret"), "Commands you type are kept in a plain file, %s, which credential stealers read first." % path, "Check that nothing still uses it, replace it, then delete that line from the file.", kid, u, rank=80)
+            if it["where"] == "AI tool config":
+                plain.append((kid, title, path))
+            if "git address" in it["label"]:
+                find("medium", "Take the token out of the git address in %s" % os.path.dirname(os.path.dirname(path)), "It sits in plain text in .git/config and is shown whenever the address is printed, including in logs.",
+                     "Set the address again without it (git remote set-url origin https://...), sign in with gh auth login or SSH instead, then replace the token.", kid, rank=3.8)
     if plain:
-        one = len(plain) == 1
-        find("medium", "Move %s out of your AI tool settings" % (plain[0][1] if one else "%d keys" % len(plain)), "%s in plain text in a file that credential stealers look for." % ("It sits" if one else "They sit"),
-             "Keep %s in your password manager or an environment variable, then replace %s." % (("it", "the key") if one else ("them", "each key")), plain[0][0], None, sorted({"%s in %s" % (t, p) for _k, t, p in plain}), rank=3.5)
+        n = len({k for k, _t, _p in plain})
+        find("medium", "Move %s out of your AI tool settings" % (plain[0][1] if n == 1 else "%d keys" % n), "%s in plain text in a file that credential stealers look for." % ("It sits" if n == 1 else "They sit"),
+             "Keep %s in your password manager or an environment variable, then replace %s." % (("it", "the key") if n == 1 else ("them", "each key")), plain[0][0], None, sorted({"%s in %s" % (t, p) for _k, t, p in plain}), rank=3.5)
     for path, ks in tracked.items():
         find("high", "Replace %s saved in Git" % plural(len(ks), "key"), "%s is tracked by Git, so everyone who can read the repository has %s." % (path, ", ".join(n for _k, n in ks)),
              "Replace first, then run git rm --cached on the file and add it to .gitignore. Old commits still contain it.", ks[0][0], rank=90)
-    shared = [(grp, sorted({i["path"] for _k, i in grp})) for grp in places.values()]
-    shared = [(grp, paths) for grp, paths in shared if len(paths) > 1]
     if shared:
-        names = [next((i["name"] for _k, i in g if i.get("name")), nodes[g[0][0]]["name"]) for g, _p in shared]
+        names = [n for _k, n in shared]
         find("low", "Keep one copy of %s" % (names[0] if len(names) == 1 else "each shared secret"), "%s stored in more than one file, so replacing one means updating every copy%s." % (
              "This secret is" if len(names) == 1 else "%d secrets are" % len(names), "" if len(names) == 1 else ": " + ", ".join(names[:8]) + (" and more" if len(names) > 8 else "")),
-             "Keep one and have the other files refer to it.", shared[0][0][0][0], None, sorted({p for _g, ps in shared for p in ps})[:8], rank=2)
+             "Keep one and have the other files refer to it.", shared[0][0], None, sorted({p for k, _n in shared for p in nodes[k]["places"]})[:8], rank=2)
     for pid, (me, it) in pub.items():
         if not it.get("here"):
             t = add("key:ssh:%s" % it["name"], type="key", name="SSH key '%s'" % it["name"], service="github", note="not on this computer")
@@ -672,6 +690,11 @@ def verb(n):
     return {"key": "leaks", "package": "is hijacked"}.get(n["type"], "is hacked")
 
 
+def kept(n):
+    more = len(n.get("places") or []) - 1
+    return "%s%s" % (n.get("note"), " and %s" % plural(more, "other file") if more > 0 else "")
+
+
 def names(ids):
     ids = [nodes[i]["name"] for i in ids]
     return ids[0] if len(ids) == 1 else ", ".join(ids[:-1]) + " and " + ids[-1]
@@ -723,12 +746,12 @@ def steps(src, res):
                 step("Remove %s from %s" % (n["name"], place(e)), tag, grant_url(e))
         mine = [e for e in EL if e["kind"] == "key" and e["to"] == src and nodes[e["from"]]["type"] == "key"]
         if mine:
-            step("Replace %s issued by %s" % (plural(len(mine), "key"), n["name"]), "; ".join("%s in %s" % (nodes[e["from"]]["name"], nodes[e["from"]].get("note")) for e in mine[:8]) + (" and %d more" % (len(mine) - 8) if len(mine) > 8 else ""), page_url(sid, "token", "key"))
+            step("Replace %s issued by %s" % (plural(len(mine), "key"), n["name"]), "; ".join("%s in %s" % (nodes[e["from"]]["name"], kept(nodes[e["from"]])) for e in mine[:8]) + (" and %d more" % (len(mine) - 8) if len(mine) > 8 else ""), page_url(sid, "token", "key"))
         for e in [e for e in EL if e["kind"] == "ci" and e["to"] == src]:
             step("Update the copy stored in %s" % nodes[e["from"]]["name"], ", ".join(e["labels"][:8]))
     elif n["type"] == "key":
         step("Delete this key%s" % (" in " + s["name"] if s else ""), "A leaked key keeps working until it is deleted at the source.", page_url(sid, "token", "key"))
-        step("Create a replacement with fewer permissions and an expiry date", "Then update %s." % n.get("note"))
+        step("Create a replacement with fewer permissions and an expiry date", "Then update %s." % kept(n))
     elif n["type"] == "package":
         step("Remove %s or pin a version you trust" % ("the ones you don't use," if n.get("count") else "it"), "It runs with your permissions.")
         if n.get("ci"):
@@ -997,9 +1020,8 @@ def facts():
             continue
         out[t] = dict(text=t, src=src)
     for n in nodes.values():
-        if n["type"] == "key" and n.get("where"):
-            t = "Key on this computer: %s in %s" % (n["name"], n.get("note"))
-            out[t] = dict(text=t, src="This computer")
+        for t in held[n["id"]] if n["type"] == "key" and n.get("where") else []:      # one per file, home first; "of" says which are the same secret
+            out[t] = dict(text=t, src="This computer", of=n["id"])
         for m in n.get("members") or []:
             t = "%s: %s" % (re.sub(r"s$", "", n.get("kindname") or "Add-on"), m)
             out[t] = dict(text=t, src="This computer")
@@ -1018,8 +1040,9 @@ def facts():
         t = "Breach listed for a service you use: %s (%s)" % (b.get("title"), b.get("date"))
         out[t] = dict(text=t, src="Have I Been Pwned")
     for a in autorun:
-        t = "File that runs commands by itself: %s" % a["path"]
-        out[t] = dict(text=t, src="This computer")
+        for p in [a["path"]] + a.get("also", []):
+            t = "File that runs commands by itself: %s" % p
+            out[t] = dict(text=t, src="This computer", of="run:" + a["path"])
     return out
 
 
@@ -1028,6 +1051,15 @@ def event_key(x):
 
 
 PREV = set()
+
+
+def news(facts, known):
+    """The facts that known lacks. Facts that share an "of" are one thing kept in several files: news only when none of them is
+    known, and then told once, by the first."""
+    groups = collections.defaultdict(list)
+    for k, v in facts.items():
+        groups[v.get("of") or k].append(k)
+    return [facts[ks[0]] for ks in groups.values() if not any(k in known for k in ks)]
 
 
 def compare(now_facts, draft=False):
@@ -1048,8 +1080,8 @@ def compare(now_facts, draft=False):
     was, known = base.get("facts", {}), set(base.get("sources", []))
     PREV.update(was)
     return dict(since=old[-1].stem, first=False,
-                added=[dict(text=v["text"], source=v["src"]) for k, v in now_facts.items() if k not in was and v["src"] in known and not v.get("event")],       # a source read for the first time is not news
-                removed=[v["text"] for k, v in was.items() if k not in now_facts and v.get("src") in srcs])
+                added=[dict(text=v["text"], source=v["src"]) for v in news(now_facts, was) if v["src"] in known and not v.get("event")],       # a source read for the first time is not news
+                removed=[v["text"] for v in news(was, now_facts) if v.get("src") in srcs])
 
 
 def card(a, limit=40):
@@ -1136,12 +1168,13 @@ def main():
     g, changes = gaps(), compare(facts(), a.draft)
     worry = lambda x: 3 if re.search(r"(?i)worm|new device|unrecogni|password|recovery|two-factor|2-step", "%s %s" % (x.get("what"), x.get("detail"))) else 2 if re.search(r"(?i)key|token|was given access|made public", x.get("what") or "") else 1
     activity.sort(key=lambda x: (x.get("when") or "", worry(x)), reverse=True)
+    here = [n for n in nodes.values() if n["type"] == "key" and n.get("where")]
     recent = lambda x: not x.get("when") or (age(x["when"]) is not None and age(x["when"]) <= 90)
     checks = [dict(x, kind="event", new=changes["first"] or event_key(x) not in PREV) for x in activity if x["check"] and recent(x)] + [dict(when=TODAY.isoformat(), what=c["text"], source=c["source"], kind="new", new=True) for c in changes["added"]]
     checks.sort(key=lambda x: not x["new"])
     data = dict(generated=now(), nodes=list(nodes.values()), edges=EL, ranking=ranking, findings=findings, coverage=coverage, gaps=g, dropped=sorted(set(dropped)), breaches=breaches(),
                 activity=activity[:200], checks=checks, changes=changes, watch=watchlist(), local=dict(tally), signin=rows, elsewhere=elsewhere, twofactor=bool(TWO), closing=bool(CLOSE), removed=removed,
-                stats=dict(services=len([n for n in nodes.values() if n["type"] in REAL]), buckets=buckets, verdicts=split, keys=len([n for n in nodes.values() if n["type"] == "key" and n.get("where")]),
+                stats=dict(services=len([n for n in nodes.values() if n["type"] in REAL]), buckets=buckets, verdicts=split, keys=len(here), places=sum(len(n["places"]) for n in here),
                            apps=len({e["from"] for e in EL if e["kind"] in ("grant", "mail") and e["level"] != "identity" and nodes[e["from"]]["type"] in REAL}),
                            history=any(c["method"] == "history" for c in coverage), fixes=dict(collections.Counter(f["severity"] for f in findings))),
                 icons=site_icons())
@@ -1151,7 +1184,8 @@ def main():
     tpl = (SKILL / "assets" / "report.html").read_text(encoding="utf-8")
     p = safe_write(OUT / "report.html", tpl.replace("/*DATA*/null", blob, 1))
     real = [n for n in nodes.values() if n["type"] in REAL]
-    print("Map: %d services and accounts, %d keys, %d connections. Report: %s" % (len(real), len([n for n in nodes.values() if n["type"] == "key"]), len(EL), tilde(p)))
+    st = data["stats"]
+    print("Map: %d services and accounts, %d keys on this computer%s, %d connections. Report: %s" % (len(real), st["keys"], " stored in %d places" % st["places"] if st["places"] > st["keys"] else "", len(EL), tilde(p)))
     print("\nWorst first:")
     software = [r for r in ranking if nodes[r["id"]]["type"] == "package" and r["counts"].get("device")]
     for i, r in enumerate([r for r in ranking if nodes[r["id"]]["type"] not in ("package", "key")][:8], 1):
