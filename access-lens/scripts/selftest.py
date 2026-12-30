@@ -358,6 +358,25 @@ def main():
             check("page import refuses labelled credentials of unknown format", c != 0 and opaque not in msg)
             c, msg = run("add_page.py", stdin=json.dumps(dict(service="github", items=[dict(app="Demo", detail="Basic authentication")])), **scoped)
             check("a description of basic authentication is safe to import", c == 0)
+            mail = dict(scoped, ACCESS_LENS_OUT=str(private / "mail-audit"))
+            box = dict(service="google", account="demo199012@gmail.com")
+            c, msg = run("add_page.py", stdin=json.dumps(dict(box, page="mail-signups", items=[dict(kind="service", app=n, app_domain=d, email=box["account"], last_used=w)
+                                                                                         for n, d, w in (("Rollbar", "rollbar.com", "2024-03-02"), ("Tiny Shop", "tinyshop.example", "March 2021"))])), **mail)
+            c2, msg2 = run("add_page.py", stdin=json.dumps(dict(service="github", account="demo-dev", page="mail-alerts", items=[dict(kind="event", what="An OAuth app was authorized", when=RECENT, check=True)])), **mail)
+            run("build_map.py", **mail)
+            mm = json.loads((private / "mail-audit/map.json").read_text())
+            who = {n["id"]: n["name"] for n in mm["nodes"]}
+            check("accounts found by a mail search can be reset by whoever reads that inbox, digits in the address or not",
+                  c == 0 and c2 == 0 and sorted(who[e["to"]] for e in mm["edges"] if e["kind"] == "reset" and "inbox" in who[e["from"]]) == ["Rollbar", "Tiny Shop"]
+                  and {x["method"] for x in mm["coverage"]} == {"mail"}, msg + msg2)
+            check("a security notice found by a mail search is asked about", [x["what"] for x in mm["checks"]] == ["An OAuth app was authorized"], mm["checks"])
+            code = str(random.randint(100000, 999999))
+            for shape in (code, "G-" + code, code[:3] + " " + code[3:], code[:3] + "-" + code[3:], code + "42"):
+                for where in (dict(items=[dict(kind="event", what="%s is your verification code" % shape)]), dict(notes=["subject: " + shape], items=[dict(kind="event", what="Sign-in alert")])):
+                    c, msg = run("add_page.py", stdin=json.dumps(dict(box, page="mail-alerts", **where)), **mail)
+                    check("a mail item that holds a sign-in code like %s is refused" % re.sub(r"\d", "0", shape), c != 0 and "REFUSED" in msg and shape not in msg and not list((private / "mail-audit/observed").glob("*%s*mail-alerts*" % "google")), msg)
+            c, msg = run("add_page.py", stdin=json.dumps(dict(service="github", account="demo-dev", page="security-log", items=[dict(kind="event", what="Deploy key %s added" % code)])), **mail)
+            check("a number on a settings page is not taken for a sign-in code", c == 0, msg)
             c, msg = run("build_map.py", "--breached", "ghp_" + opaque + "0123456789", **scoped)
             check("errors cannot echo a token to the agent", c != 0 and opaque not in msg)
             put(private, "map.json", json.dumps(dict(nodes=[], edges=[], findings=[dict(id="a", title="Bearer " + opaque)])))

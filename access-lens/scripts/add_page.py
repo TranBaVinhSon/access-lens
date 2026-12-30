@@ -12,6 +12,8 @@ from common import *
 CAT = Catalog()
 KINDS = {"connected_app", "connected_to", "service", "access_token", "account", "stored_secret", "event", "session"}
 TEXT = ("app", "app_domain", "detail", "last_used", "granted_at", "email", "name", "login_with", "organization", "owner", "what", "when", "where", "who")
+FREE_TEXT = ("app", "name", "what", "detail", "where", "who")            # addresses and dates are left out: both hold digits honestly
+SIGN_IN_CODE = re.compile(r"(?<!\d)(?:\d{6,8}|\d{3}[ -]\d{3})(?!\d)")
 
 
 def clean(v, n=160):
@@ -112,6 +114,9 @@ def main():
     if leaks:
         sys.exit("REFUSED: the page data contains %s. Remove the value; only names, permissions and dates are needed." % ", ".join(sorted(set(leaks))))
     o = check(data)
+    words = [it.get(k) for it in o["items"] for k in FREE_TEXT] + o["notes"]
+    if o["method"] == "mail" and any(SIGN_IN_CODE.search(str(v or "")) for v in words):
+        sys.exit("REFUSED: a mail item contains what looks like a sign-in code. Describe the email in your own words and leave the subject out.")
     p = save_observation("page-%s-%s-%s" % (o["service"], o["account"] or "main", o["page"]), o)
     print("Saved %d items to %s" % (len(o["items"]), tilde(p)))
 
