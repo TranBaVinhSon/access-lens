@@ -9,6 +9,8 @@ public struct ScanCommand: Sendable, Hashable, Codable {
     self.arguments = arguments
   }
 
+  public static let draftMap = ScanCommand("build_map.py", ["--draft"])
+
   /// Starts with the launcher that `SkillRunner.install()` writes, not with `python3`.
   /// An agent's shell decides what `python3` means, and Codex's login shell puts the system folders first.
   public var line: String { (["./\(SkillRunner.launcher)", "scripts/\(script)"] + arguments).joined(separator: " ") }
@@ -75,7 +77,7 @@ public struct ScanPlan: Sendable, Equatable {
       stages.append(ScanStage(kind: .accounts, commands: [ScanCommand("collect_cli.py", ["--only", "1password"])]))
     }
 
-    var draft: [ScanCommand] = [ScanCommand("build_map.py", ["--draft"])]
+    var draft: [ScanCommand] = [.draftMap]
     if has(.siteIcons) {
       stages.append(ScanStage(kind: .icons, commands: draft + [ScanCommand("fetch_icons.py", ["--offline"])]))
       draft = []

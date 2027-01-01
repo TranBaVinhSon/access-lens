@@ -18,6 +18,7 @@ public enum ScanSource: String, CaseIterable, Sendable, Codable, Identifiable {
   }
 
   public var runsInApp: Bool { self != .mailSearch }
+  public var isCosmetic: Bool { self == .siteIcons }
 
   public var contactsNetwork: Bool {
     switch self {
@@ -130,6 +131,6 @@ public struct ScanSelection: Sendable, Equatable, Codable {
     }
   }
 
-  public var leftOut: [ScanSource] { ScanSource.allCases.filter { !sources.contains($0) && $0 != .siteIcons } }
+  public var leftOut: [ScanSource] { ScanSource.allCases.filter { !sources.contains($0) && !$0.isCosmetic } }
   public var approved: [ScanSource] { ScanSource.allCases.filter(sources.contains) }
 }

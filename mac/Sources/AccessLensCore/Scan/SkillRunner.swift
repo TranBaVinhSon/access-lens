@@ -10,7 +10,7 @@ public enum SkillError: Error, CustomStringConvertible, Equatable {
   public var description: String {
     switch self {
     case .skillMissing: "The scanner that ships with the app is missing."
-    case .pythonMissing: "Python 3.9 or newer was not found."
+    case .pythonMissing: "Python \(PythonInstall.minimumVersionText) or newer was not found."
     case .installFailed(let why): "The scanner could not be set up: \(why)"
     case .selfTestFailed(let tail): "The scanner failed its own check, so nothing was scanned.\n\(tail)"
     }
@@ -30,6 +30,10 @@ public struct SkillRunner: Sendable {
   public static let launcher = "python3"
 
   public var variables: [String: String] { environment.childVariables(searchPath: toolchain.searchPath) }
+
+  private var variablesWithoutFolderOverrides: [String: String] {
+    variables.filter { !["ACCESS_LENS_HOME", "ACCESS_LENS_OUT"].contains($0.key) }
+  }
 
   public func script(_ name: String, _ arguments: [String] = [], timeout: Duration = .seconds(600)) async -> ProcessResult {
     guard let python = toolchain.python else {
@@ -77,10 +81,8 @@ public struct SkillRunner: Sendable {
     let marker = environment.support.appendingPathComponent("selftest-passed")
     if (try? String(contentsOf: marker, encoding: .utf8)) == digest { return }
     guard let python = toolchain.python else { throw SkillError.pythonMissing }
-    var variables = self.variables
-    for name in ["ACCESS_LENS_HOME", "ACCESS_LENS_OUT"] { variables.removeValue(forKey: name) }
     let result = await ProcessRunner.run(
-      ProcessSpec(executable: python.path, arguments: ["scripts/selftest.py"], environment: variables, directory: environment.skill),
+      ProcessSpec(executable: python.path, arguments: ["scripts/selftest.py"], environment: variablesWithoutFolderOverrides, directory: environment.skill),
       timeout: .seconds(600))
     guard result.succeeded else {
       let tail = (result.output + result.errors).split(whereSeparator: \.isNewline).suffix(6).joined(separator: "\n")

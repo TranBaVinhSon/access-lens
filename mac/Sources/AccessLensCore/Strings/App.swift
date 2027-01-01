@@ -44,8 +44,8 @@ extension L {
   public func pythonFound(_ version: String) -> String { pick("Python \(version) found", "Python \(version) を検出") }
   public var pythonMissing: String {
     pick(
-      "Python 3.9 or newer is needed and was not found. Install Apple's Command Line Tools (run xcode-select --install in Terminal) or Python from python.org, then look again.",
-      "Python 3.9 以降が必要ですが、見つかりません。Apple の Command Line Tools（Terminal で xcode-select --install を実行）または python.org の Python をインストールしてから、再確認してください。")
+      "Python \(PythonInstall.minimumVersionText) or newer is needed and was not found. Install Apple's Command Line Tools (run xcode-select --install in Terminal) or Python from python.org, then look again.",
+      "Python \(PythonInstall.minimumVersionText) 以降が必要ですが、見つかりません。Apple の Command Line Tools（Terminal で xcode-select --install を実行）または python.org の Python をインストールしてから、再確認してください。")
   }
   public var continueLabel: String { pick("Continue", "続ける") }
   public var back: String { pick("Back", "戻る") }

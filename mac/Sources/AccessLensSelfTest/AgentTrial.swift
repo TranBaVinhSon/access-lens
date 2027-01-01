@@ -31,7 +31,7 @@ func runAgentTrial(_ name: String, _ options: AgentTrialOptions, _ live: AppEnvi
   }
   let builder = skill.deletingLastPathComponent().appendingPathComponent("mac/scripts/demo-home.py")
   let made = await ProcessRunner.run(
-    ProcessSpec(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [builder.path, root.path], environment: ["PATH": "/usr/bin:/bin"]),
+    ProcessSpec(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [builder.path, root.path], environment: systemToolsOnly),
     timeout: .seconds(60))
   guard made.succeeded else {
     print("The fake home could not be built.\n\(made.errors)")

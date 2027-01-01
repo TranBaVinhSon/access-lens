@@ -22,7 +22,10 @@ public struct PythonInstall: Sendable, Equatable {
     self.version = version
   }
 
-  public var isSupported: Bool { version.lexicographicallyPrecedes([3, 9]) == false }
+  static let minimumVersion = [3, 9]
+  static var minimumVersionText: String { minimumVersion.map(String.init).joined(separator: ".") }
+
+  public var isSupported: Bool { version.lexicographicallyPrecedes(PythonInstall.minimumVersion) == false }
   public var versionText: String { version.map(String.init).joined(separator: ".") }
 }
 

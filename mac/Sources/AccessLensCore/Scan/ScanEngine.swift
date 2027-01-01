@@ -167,7 +167,9 @@ public struct ScanEngine: Sendable {
     let progress = tracker.current
     if result.cancelled { return record(.cancelled, progress) }
 
-    guard let built = mapDate(), built != mapBefore else {
+    let mapAfter = mapDate()
+    let mapWasRebuilt = mapAfter != nil && mapAfter != mapBefore
+    guard mapWasRebuilt else {
       let stderr = result.errors.split(whereSeparator: \.isNewline).suffix(4).joined(separator: "\n")
       let why = result.launchFailure ?? progress.finish?.failure ?? progress.problems.last
         ?? (stderr.isEmpty ? "The agent stopped with code \(result.exitCode) before the map was built." : stderr)

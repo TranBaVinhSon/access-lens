@@ -51,7 +51,7 @@ public struct FixService: Sendable {
   }
 
   private func fix(_ verb: String, _ id: String, _ flags: [String] = [], rebuild: Bool) async -> Result<String, FixFailure> {
-    guard !id.isEmpty, !id.hasPrefix("-") else { return .failure(FixFailure(message: "No item was named.")) }
+    guard !id.isEmpty, !FixService.looksLikeOption(id) else { return .failure(FixFailure(message: "No item was named.")) }
     do { try skill.install() } catch { return .failure(FixFailure(message: "\(error)")) }
     let result = await skill.script("fix.py", [verb, id] + flags, timeout: limit)
     guard result.succeeded else {
@@ -60,11 +60,13 @@ public struct FixService: Sendable {
       return .failure(FixFailure(message: FixService.explain(result), state: stopped ? .unknown : .unchanged))
     }
     if rebuild {
-      let built = await skill.script("build_map.py", ["--draft"], timeout: .seconds(300))
+      let built = await skill.script(ScanCommand.draftMap.script, ScanCommand.draftMap.arguments, timeout: .seconds(300))
       guard built.succeeded else { return .failure(FixFailure(message: FixService.explain(built), state: .changed)) }
     }
     return .success(result.output.trimmingCharacters(in: .whitespacesAndNewlines))
   }
+
+  private static func looksLikeOption(_ id: String) -> Bool { id.hasPrefix("-") }
 
   private static func explain(_ result: ProcessResult) -> String {
     if let failure = result.launchFailure { return failure }

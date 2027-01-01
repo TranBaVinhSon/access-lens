@@ -160,7 +160,9 @@ extension Report {
 }
 
 public enum FixPlanText {
+  private static let agentLinePrefix = "Next:"
+
   public static func forReader(_ plan: String) -> String {
-    plan.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.hasPrefix("Next:") }.joined(separator: "\n")
+    plan.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.hasPrefix(agentLinePrefix) }.joined(separator: "\n")
   }
 }

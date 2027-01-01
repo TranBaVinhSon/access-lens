@@ -26,3 +26,5 @@ final class Checks {
     exit(failed.isEmpty ? 0 : 1)
   }
 }
+
+let systemToolsOnly = ["PATH": "/usr/bin:/bin"]

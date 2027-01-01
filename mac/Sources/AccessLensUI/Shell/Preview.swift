@@ -11,10 +11,12 @@ public enum Preview: String, CaseIterable, Sendable {
   public var isSheet: Bool { rawValue.hasPrefix("sheet-") }
   public var defaultSize: String? { isSheet ? nil : "1180x780" }
 
+  private static let nonexistentHome = URL(fileURLWithPath: "/Users/you", isDirectory: true)
+
   @MainActor
   public func model(lang: Lang) -> AppModel? {
     let live = AppEnvironment.live()
-    let home = URL(fileURLWithPath: "/Users/you", isDirectory: true)
+    let home = Preview.nonexistentHome
     let environment = AppEnvironment(
       home: home, inventory: home.appendingPathComponent(".access-lens", isDirectory: true),
       support: home.appendingPathComponent("Library/Application Support/Access Lens", isDirectory: true),

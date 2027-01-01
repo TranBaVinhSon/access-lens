@@ -29,7 +29,7 @@ public enum AgentKind: String, CaseIterable, Sendable, Codable, Identifiable {
     }
   }
 
-  public var signInHint: String {
+  public var signInCommand: String {
     switch self {
     case .claudeCode: "claude"
     case .codex: "codex login"

@@ -30,7 +30,7 @@ func runScanChecks(_ checks: Checks, _ live: AppEnvironment) async {
   let builder = skill.deletingLastPathComponent().appendingPathComponent("mac/scripts/demo-home.py")
   let python = URL(fileURLWithPath: "/usr/bin/python3")
   let made = await ProcessRunner.run(
-    ProcessSpec(executable: python, arguments: [builder.path, root.path], environment: ["PATH": "/usr/bin:/bin"]), timeout: .seconds(60))
+    ProcessSpec(executable: python, arguments: [builder.path, root.path], environment: systemToolsOnly), timeout: .seconds(60))
   guard made.succeeded else {
     checks.check("the fake home is built", false, made.errors + (made.launchFailure ?? ""))
     return
@@ -122,7 +122,7 @@ func runScanChecks(_ checks: Checks, _ live: AppEnvironment) async {
   let throughOdd = await ProcessRunner.run(
     ProcessSpec(
       executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "./\(SkillRunner.launcher) -c 'print(6 * 7)'"],
-      environment: ["PATH": "/usr/bin:/bin"], directory: environment.skill),
+      environment: systemToolsOnly, directory: environment.skill),
     timeout: .seconds(30))
   checks.equal("the launcher starts a Python whose path has a space and a quote", throughOdd.output.trimmingCharacters(in: .whitespacesAndNewlines), "42")
   _ = try? engine.skill.install()

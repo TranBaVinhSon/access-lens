@@ -45,7 +45,7 @@ struct JSONObject {
 
   func objects(_ key: String) -> [JSONObject] { (dict[key] as? [Any])?.compactMap { JSONObject($0) } ?? [] }
 
-  func link(_ key: String) -> URL? {
+  func httpsLink(_ key: String) -> URL? {
     guard let s = string(key), s.hasPrefix("https://") else { return nil }
     return URL(string: s)
   }
@@ -158,7 +158,7 @@ public enum MapParser {
   }
 
   private static func removal(_ o: JSONObject?) -> Removal? {
-    guard let o, let url = o.link("url") else { return nil }
+    guard let o, let url = o.httpsLink("url") else { return nil }
     return Removal(url: url, exact: o.bool("exact"), press: o.string("press"), at: o.string("at") ?? "", what: o.string("what") ?? "")
   }
 
@@ -188,10 +188,10 @@ public enum MapParser {
       reason: o.text("reason"),
       fix: o.string("fix").map { FindingID($0) },
       act: act.flatMap { a in
-        a.string("label").map { NodeAction(label: LocText($0, ja: o.object("ja")?.string("act")), url: a.link("url")) }
+        a.string("label").map { NodeAction(label: LocText($0, ja: o.object("ja")?.string("act")), url: a.httpsLink("url")) }
       },
       close: close.flatMap { c in
-        c.link("url").map { Closing(url: $0, level: c.string("level"), note: c.string("note")) }
+        c.httpsLink("url").map { Closing(url: $0, level: c.string("level"), note: c.string("note")) }
       },
       places: o.strings("places"),
       locked: o.bool("locked"),
@@ -236,7 +236,7 @@ public enum MapParser {
       },
       steps: o.objects("steps").compactMap { s in
         guard let action = s.text("do") else { return nil }
-        return Step(action: action, why: s.text("why") ?? LocText(""), url: s.link("url"))
+        return Step(action: action, why: s.text("why") ?? LocText(""), url: s.httpsLink("url"))
       },
       headline: o.string("headline") ?? "",
       unread: o.bool("unread")
@@ -254,7 +254,7 @@ public enum MapParser {
       fix: o.text("fix") ?? LocText(""),
       command: o.string("cmd"),
       node: o.string("node").map { NodeID($0) },
-      url: o.link("url"),
+      url: o.httpsLink("url"),
       more: o.list("more"),
       action: act.flatMap { a in
         a.string("do").flatMap(FixAction.Kind.init(rawValue:)).map { FixAction(kind: $0, path: a.string("path")) }
@@ -288,7 +288,9 @@ public enum MapParser {
 
   private static func gap(_ o: JSONObject) -> Gap? {
     guard let service = o.string("service"), let name = o.string("name") else { return nil }
-    return Gap(service: service, name: name, seen: o.bool("seen"), url: o.link("url"), menu: o.string("menu") ?? "", crit: o.number("crit") ?? 0, signIn: o.bool("signin"))
+    return Gap(
+      service: service, name: name, seen: o.bool("seen"), url: o.httpsLink("url"), menu: o.string("menu") ?? "",
+      crit: o.number("crit") ?? 0, signIn: o.bool("signin"))
   }
 
   private static func breaches(_ o: JSONObject) -> Breaches {
@@ -322,7 +324,7 @@ public enum MapParser {
 
   private static func watch(_ o: JSONObject) -> WatchPage? {
     guard let name = o.string("name"), let what = o.text("what") else { return nil }
-    return WatchPage(service: o.string("service") ?? "", name: name, id: o.string("id") ?? "", what: what, url: o.link("url"), done: o.bool("done"))
+    return WatchPage(service: o.string("service") ?? "", name: name, id: o.string("id") ?? "", what: what, url: o.httpsLink("url"), done: o.bool("done"))
   }
 
   private static func signIn(_ o: JSONObject) -> SignInRow? {
@@ -342,7 +344,7 @@ public enum MapParser {
       last: o.string("last"),
       offers: o.optionalStrings("offers"),
       passkey: o.string("passkey"),
-      doc: o.link("doc")
+      doc: o.httpsLink("doc")
     )
   }
 }

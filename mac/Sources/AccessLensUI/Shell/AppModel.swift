@@ -250,6 +250,7 @@ public final class AppModel {
   private var hasNoInventory: Bool { isSample || !actsOutside }
 
   /// Ticks a fix as done or not. On a real inventory this is recorded by `fix.py` and the map is rebuilt.
+  /// Taking the tick off a fix that `fix.py` made also puts back what that fix changed.
   public func setDone(_ finding: Finding, _ done: Bool) async {
     if hasNoInventory {
       if done { report?.ticked.insert(finding.id) } else { report?.ticked.remove(finding.id) }

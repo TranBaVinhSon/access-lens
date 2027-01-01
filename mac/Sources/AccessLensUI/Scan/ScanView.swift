@@ -183,7 +183,7 @@ private struct ScanResultView: View {
       Card {
         VStack(alignment: .leading, spacing: Space.s) {
           if let failure = record.failure { Text(failure).font(.callout.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
-          Note(l.signInHint(record.agent.displayName, record.agent.signInHint))
+          Note(l.signInHint(record.agent.displayName, record.agent.signInCommand))
         }
       }
     }
