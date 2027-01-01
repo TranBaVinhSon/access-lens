@@ -170,6 +170,8 @@ public enum ProcessRunner {
         } catch {
           out.fileHandleForReading.readabilityHandler = nil
           err.fileHandleForReading.readabilityHandler = nil
+          for (_, gate) in readers { gate.leave() }
+          group.leave()
           continuation.resume(
             returning: ProcessResult(
               exitCode: -1, output: "", errors: "", cancelled: false, launchFailure: error.localizedDescription))
