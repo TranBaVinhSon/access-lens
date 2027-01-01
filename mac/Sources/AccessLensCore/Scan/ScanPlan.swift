@@ -9,7 +9,9 @@ public struct ScanCommand: Sendable, Hashable, Codable {
     self.arguments = arguments
   }
 
-  public var line: String { (["python3", "scripts/\(script)"] + arguments).joined(separator: " ") }
+  /// Starts with the launcher that `SkillRunner.install()` writes, not with `python3`.
+  /// An agent's shell decides what `python3` means, and Codex's login shell puts the system folders first.
+  public var line: String { (["./\(SkillRunner.launcher)", "scripts/\(script)"] + arguments).joined(separator: " ") }
 }
 
 public enum ScanStageKind: String, Sendable, Codable, CaseIterable {

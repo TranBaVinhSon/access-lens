@@ -1,15 +1,18 @@
 import AccessLensCore
 import Foundation
 
-private let standInAgent = """
-  #!/usr/bin/env python3
-  import json, subprocess, sys, time
+let standInAgent = """
+  #!/usr/bin/python3
+  import json, os, subprocess, sys, time
+  if "--version" in sys.argv:
+      sys.exit(print("stand-in 1.0"))
+  mode = sys.argv[0] + " --" + os.environ.get("STAND_IN_MODE", "")
   rules = [a[5:-1] for a in sys.argv if a.startswith("Bash(") and a.endswith(")")]
   say = lambda **event: print(json.dumps(event), flush=True)
   say(type="system", subtype="init", model="stand-in")
-  if "--sleep" in sys.argv[0]:
+  if "--sleep" in mode:
       time.sleep(60)
-  if "--refuse" in sys.argv[0]:
+  if "--refuse" in mode:
       sys.exit("Not signed in. Run the agent in a terminal first.")
   for i, command in enumerate(rules):
       say(type="assistant", message={"content": [{"type": "tool_use", "id": "t%d" % i, "name": "Bash", "input": {"command": command}}]})
@@ -91,6 +94,34 @@ func runScanChecks(_ checks: Checks, _ live: AppEnvironment) async {
   checks.check(
     "a second scan skips the self-test and still completes",
     again.outcome == .complete && firstPass != nil && firstPass == (try? fm.attributesOfItem(atPath: marker.path)[.modificationDate] as? Date))
+
+  let old = root.appendingPathComponent("old-bin")
+  try? fm.createDirectory(at: old, withIntermediateDirectories: true)
+  let tooOld = "#!/bin/sh\nif [ \"$1\" = -c ]; then echo 3.8.0; exit 0; fi\necho 'this Python is too old' >&2\nexit 1\n"
+  fm.createFile(atPath: old.appendingPathComponent("python3").path, contents: Data(tooOld.utf8), attributes: [.posixPermissions: 0o755])
+  var oldFirst = environment
+  oldFirst.variables["PATH"] = "\(old.path):\(bin.path):/usr/bin:/bin"
+  let newer = await Toolchain.discover(oldFirst)
+  let pastOld = await ScanEngine(environment: oldFirst, toolchain: newer)
+    .run(ScanRequest(agent: agent("stand-in"), plan: ScanPlan(ScanSelection([.computer])), language: .en)) { _ in }
+  checks.check(
+    "a scan runs the Python the app checked, not an older one that comes first on PATH",
+    newer.python?.path.path == "/usr/bin/python3" && pastOld.outcome == .complete,
+    "\(newer.python?.path.path ?? "none") \(pastOld.outcome) \(pastOld.steps.first?.output.prefix(120) ?? "")")
+
+  let odd = root.appendingPathComponent("odd folder's")
+  try? fm.createDirectory(at: odd, withIntermediateDirectories: true)
+  try? fm.createSymbolicLink(at: odd.appendingPathComponent("python3"), withDestinationURL: python)
+  var oddTools = toolchain
+  oddTools.python = PythonInstall(path: odd.appendingPathComponent("python3"), version: toolchain.python?.version ?? [3, 9])
+  _ = try? SkillRunner(environment: environment, toolchain: oddTools).install()
+  let throughOdd = await ProcessRunner.run(
+    ProcessSpec(
+      executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "./\(SkillRunner.launcher) -c 'print(6 * 7)'"],
+      environment: ["PATH": "/usr/bin:/bin"], directory: environment.skill),
+    timeout: .seconds(30))
+  checks.equal("the launcher starts a Python whose path has a space and a quote", throughOdd.output.trimmingCharacters(in: .whitespacesAndNewlines), "42")
+  _ = try? engine.skill.install()
 
   let refused = await engine.run(ScanRequest(agent: agent("stand-in --refuse"), plan: plan, language: .en)) { _ in }
   checks.check("an agent that cannot start fails with its own words", refused.outcome == .failed && refused.failure?.contains("Not signed in") == true, "\(refused.outcome) \(refused.failure ?? "")")

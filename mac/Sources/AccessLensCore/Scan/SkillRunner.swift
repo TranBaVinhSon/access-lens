@@ -26,14 +26,10 @@ public struct SkillRunner: Sendable {
     self.toolchain = toolchain
   }
 
-  public var variables: [String: String] {
-    var path = toolchain.searchPath
-    if let folder = toolchain.python?.path.deletingLastPathComponent().path {
-      path.removeAll { $0 == folder }
-      path.insert(folder, at: 0)
-    }
-    return environment.childVariables(searchPath: path)
-  }
+  /// The file in the working copy that starts the Python the app checked. Every planned command begins with it.
+  public static let launcher = "python3"
+
+  public var variables: [String: String] { environment.childVariables(searchPath: toolchain.searchPath) }
 
   public func script(_ name: String, _ arguments: [String] = [], timeout: Duration = .seconds(600)) async -> ProcessResult {
     guard let python = toolchain.python else {
@@ -60,6 +56,12 @@ public struct SkillRunner: Sendable {
         let target = fresh.appendingPathComponent(file)
         try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.copyItem(at: source.appendingPathComponent(file), to: target)
+      }
+      if let python = toolchain.python {
+        let quoted = "'" + python.path.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        let launcher = fresh.appendingPathComponent(SkillRunner.launcher)
+        try Data("#!/bin/sh\nexec \(quoted) \"$@\"\n".utf8).write(to: launcher)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
       }
       try? fm.removeItem(at: environment.skill)
       try fm.moveItem(at: fresh, to: environment.skill)
@@ -96,6 +98,8 @@ public struct SkillRunner: Sendable {
       guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true, path.hasPrefix(root + "/") else { continue }
       let relative = String(path.dropFirst(root.count + 1))
       if relative.contains("__pycache__") || relative.hasSuffix(".pyc") || relative.hasSuffix(".DS_Store") { continue }
+      // The launcher is the app's own file, so the digest stays that of the shipped skill.
+      if relative == launcher { continue }
       out.append(relative)
     }
     return out.sorted()

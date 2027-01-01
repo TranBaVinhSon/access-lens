@@ -132,15 +132,15 @@ checks.equal(
   "a full audit runs the skill's sequence",
   full.commands.map(\.line),
   [
-    "python3 scripts/scan_local.py --all-projects --shell-history --agent-logs",
-    "python3 scripts/scan_history.py --logins",
-    "python3 scripts/collect_cli.py --deep --1password",
-    "python3 scripts/build_map.py --draft",
-    "python3 scripts/fetch_icons.py --offline",
-    "python3 scripts/check_breaches.py",
-    "python3 scripts/check_2fa.py",
-    "python3 scripts/check_close.py",
-    "python3 scripts/build_map.py",
+    "./python3 scripts/scan_local.py --all-projects --shell-history --agent-logs",
+    "./python3 scripts/scan_history.py --logins",
+    "./python3 scripts/collect_cli.py --deep --1password",
+    "./python3 scripts/build_map.py --draft",
+    "./python3 scripts/fetch_icons.py --offline",
+    "./python3 scripts/check_breaches.py",
+    "./python3 scripts/check_2fa.py",
+    "./python3 scripts/check_close.py",
+    "./python3 scripts/build_map.py",
   ])
 checks.check("every planned script ships with the skill", full.commands.allSatisfy { FileManager.default.fileExists(atPath: skill.appendingPathComponent("scripts/\($0.script)").path) })
 checks.equal("mail search is always named as left out", ScanSelection.full.leftOut, [.mailSearch])
@@ -148,7 +148,7 @@ var narrow = ScanSelection.full
 narrow.set(.computer, false)
 checks.check("turning a source off turns off its flags", !narrow.contains(.commandHistory) && !narrow.contains(.aiConversations))
 narrow.set(.accountProviders, false)
-checks.equal("1Password runs alone when the providers are off", ScanPlan(narrow).stages.first { $0.kind == .accounts }?.commands.map(\.line), ["python3 scripts/collect_cli.py --only 1password"])
+checks.equal("1Password runs alone when the providers are off", ScanPlan(narrow).stages.first { $0.kind == .accounts }?.commands.map(\.line), ["./python3 scripts/collect_cli.py --only 1password"])
 narrow.set(.githubDetails, true)
 checks.check("turning a flag on turns on its source", narrow.contains(.accountProviders))
 checks.equal("a flag cannot be chosen without its source", ScanSelection([.savedLogins, .publicLists]).approved, [.publicLists])
