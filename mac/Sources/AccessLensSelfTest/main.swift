@@ -163,6 +163,39 @@ checks.check("Claude Code gets no file tools", claude.contains("--tools") && cla
 let offline = AgentKind.codex.arguments(prompt: "p", plan: ScanPlan(ScanSelection([.computer])), skill: URL(fileURLWithPath: "/s"), output: URL(fileURLWithPath: "/o"), model: nil)
 checks.check("Codex stays offline for a local scan", !offline.contains { $0.contains("network_access") } && offline.contains("workspace-write"))
 
+checks.section("The scanner's folder")
+do {
+  let fm = FileManager.default
+  let root = fm.temporaryDirectory.appendingPathComponent("access-lens-skill-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+  defer { try? fm.removeItem(at: root) }
+  let runner = SkillRunner(
+    environment: AppEnvironment(
+      home: root, inventory: root.appendingPathComponent("out"), support: root.appendingPathComponent("support"),
+      bundledSkill: skill, sampleMap: nil, isTestHome: true, variables: [:]),
+    toolchain: Toolchain(searchPath: [], python: nil, agents: []))
+  let copy = runner.environment.skill, scripts = copy.appendingPathComponent("scripts")
+  func entries() -> [String] { ((try? fm.subpathsOfDirectory(atPath: copy.path)) ?? []).sorted() }
+  let shipped = try? runner.install()
+  let clean = entries()
+  checks.check("the scanner is copied out of the app", shipped != nil && clean.contains("scripts/fix.py") && clean.contains("SKILL.md"))
+
+  let outside = root.appendingPathComponent("outside.py")
+  try? "print('planted')".write(to: outside, atomically: true, encoding: .utf8)
+  try? fm.createSymbolicLink(at: scripts.appendingPathComponent("argparse.py"), withDestinationURL: outside)
+  fm.createFile(atPath: scripts.appendingPathComponent("argparse.pyc").path, contents: Data([0]))
+  try? fm.createDirectory(at: scripts.appendingPathComponent("__pycache__"), withIntermediateDirectories: true)
+  fm.createFile(atPath: scripts.appendingPathComponent("__pycache__/fix.cpython-39.pyc").path, contents: Data([0]))
+  let planted = entries()
+  let again = try? runner.install()
+  checks.check(
+    "a link and a compiled module left in the scanner's folder are gone after the next set-up",
+    planted.count == clean.count + 4 && entries() == clean && again == shipped)
+  let fix = scripts.appendingPathComponent("fix.py")
+  try? "print('changed')".write(to: fix, atomically: true, encoding: .utf8)
+  _ = try? runner.install()
+  checks.check("a changed script is put back", fm.contentsEqual(atPath: fix.path, andPath: skill.appendingPathComponent("scripts/fix.py").path))
+}
+
 runAgentChecks(checks)
 await runProcessChecks(checks)
 if CommandLine.arguments.contains("--scan") { await runScanChecks(checks, environment) }

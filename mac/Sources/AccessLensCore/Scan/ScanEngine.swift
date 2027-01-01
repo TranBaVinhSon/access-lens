@@ -147,6 +147,9 @@ public struct ScanEngine: Sendable {
       if !events.isEmpty { update(.progress(tracker.apply(events))) }
     }
 
+    // The agent may have been able to write to the scanner's folder. Nothing it left there outlives the scan.
+    _ = try? skill.install()
+
     let progress = tracker.current
     if result.cancelled { return record(.cancelled, progress) }
 

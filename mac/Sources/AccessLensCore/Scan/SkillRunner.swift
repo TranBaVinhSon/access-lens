@@ -44,23 +44,26 @@ public struct SkillRunner: Sendable {
       timeout: timeout)
   }
 
-  /// Copies the shipped skill into the working folder when the two differ, and returns what it now holds.
+  /// Replaces the working copy with the shipped skill and returns the digest of what it now holds.
+  ///
+  /// The copy is rebuilt every time, never checked and kept. An agent that may write to that folder can leave a file,
+  /// a link or a compiled module there, and the next `fix.py` would run it with the person's full rights.
   @discardableResult
   public func install() throws -> String {
     guard let source = environment.bundledSkill else { throw SkillError.skillMissing }
     let fm = FileManager.default
     do {
-      let wanted = try SkillRunner.digest(of: source)
-      if (try? SkillRunner.digest(of: environment.skill)) == wanted { return wanted }
       try fm.createDirectory(at: environment.support, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-      if fm.fileExists(atPath: environment.skill.path) { try fm.removeItem(at: environment.skill) }
-      try fm.createDirectory(at: environment.skill, withIntermediateDirectories: true)
+      let fresh = environment.support.appendingPathComponent("skill.new", isDirectory: true)
+      try? fm.removeItem(at: fresh)
       for file in try SkillRunner.files(in: source) {
-        let target = environment.skill.appendingPathComponent(file)
+        let target = fresh.appendingPathComponent(file)
         try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.copyItem(at: source.appendingPathComponent(file), to: target)
       }
-      return wanted
+      try? fm.removeItem(at: environment.skill)
+      try fm.moveItem(at: fresh, to: environment.skill)
+      return try SkillRunner.digest(of: environment.skill)
     } catch let error as SkillError {
       throw error
     } catch {
