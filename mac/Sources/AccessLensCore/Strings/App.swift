@@ -1,8 +1,6 @@
 import Foundation
 
 extension L {
-  public var appName: String { "Access Lens" }
-
   public var welcomeTitle: String { pick("See everything that can reach your accounts", "アカウントに届くものを、すべて見える化") }
   public var welcomeText: String {
     pick(
@@ -73,21 +71,12 @@ extension L {
   }
   public func inventoryNew(_ path: String) -> String { pick("The inventory is kept in \(path).", "インベントリは \(path) に保存されます。") }
   public var startFresh: String { pick("Start a fresh inventory instead", "新しいインベントリで始める") }
-  public var keepExisting: String { pick("Add to the existing inventory", "既存のインベントリに追加する") }
   public var startScan: String { pick("Start scan", "スキャンを開始") }
   public func sourcesChosen(_ n: Int, _ of: Int) -> String { pick("\(n) of \(of) sources", "\(of) 件中 \(n) 件の対象") }
   public var groupMac: String { pick("On this Mac", "この Mac") }
   public var groupBrowsers: String { pick("Browsers", "ブラウザ") }
   public var groupAccounts: String { pick("Your accounts", "アカウント") }
   public var groupOnline: String { pick("Public lists and extras", "公開リストとその他") }
-  public var fullDiskTitle: String { pick("Full Disk Access", "フルディスクアクセス") }
-  public var fullDiskOn: String { pick("On. Safari history and other protected files can be read.", "オン。Safari の履歴など、保護されたファイルも読み取れます。") }
-  public var fullDiskOff: String {
-    pick(
-      "Off. Safari history and a few protected files will be skipped and named as gaps. Optional.",
-      "オフ。Safari の履歴など一部の保護されたファイルは読み取らず、未確認として表示します。任意です。")
-  }
-  public var openSettings: String { pick("Open System Settings", "システム設定を開く") }
 
   public var checkingScanner: String { pick("Checking the scanner", "スキャナーを確認しています") }
   public var checkingScannerNote: String {
@@ -110,7 +99,6 @@ extension L {
   }
   public var didNotRun: String { pick("Did not run", "未実行") }
   public var stepFailed: String { pick("Failed", "失敗") }
-  public var showOutput: String { pick("What it printed", "出力を表示") }
   public func elapsed(_ seconds: Int) -> String {
     let m = seconds / 60, s = seconds % 60
     return pick(m > 0 ? "\(m) min \(s) s" : "\(s) s", m > 0 ? "\(m) 分 \(s) 秒" : "\(s) 秒")

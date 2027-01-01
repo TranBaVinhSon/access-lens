@@ -8,7 +8,6 @@ public enum Lang: String, CaseIterable, Sendable {
   }
 
   public var locale: Locale { Locale(identifier: self == .ja ? "ja_JP" : "en_US") }
-  public var listSeparator: String { self == .ja ? "、" : ", " }
 }
 
 public struct Loc<Value: Sendable>: Sendable {

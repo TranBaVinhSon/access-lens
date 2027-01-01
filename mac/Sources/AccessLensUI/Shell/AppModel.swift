@@ -154,7 +154,6 @@ public final class AppModel {
 
   public var agent: AgentInstall? { chosenAgent.flatMap { toolchain?.agent($0) } }
   public var canScan: Bool { agent != nil && toolchain?.python != nil && !selection.isEmpty }
-  public var isScanning: Bool { scanTask != nil }
 
   public func setUpScan() {
     scanResult = nil
