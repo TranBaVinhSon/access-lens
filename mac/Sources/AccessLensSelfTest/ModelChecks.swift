@@ -79,10 +79,12 @@ func runModelChecks(_ checks: Checks, _ scanned: AppEnvironment, _ root: URL) as
     "\(String(describing: sleepy.scanResult?.outcome)), still running: \(left.output)")
 
   let broken = root.appendingPathComponent("broken-bin"), breakMap = root.appendingPathComponent("break-map")
+  let slowFix = root.appendingPathComponent("slow-fix")
   try? fm.createDirectory(at: broken, withIntermediateDirectories: true)
   let wrapper = """
     #!/bin/sh
     if [ "$1" = "scripts/build_map.py" ] && [ -e "\(breakMap.path)" ]; then echo "the map could not be built" >&2; exit 1; fi
+    if [ "$1" = "scripts/fix.py" ] && [ -e "\(slowFix.path)" ]; then sleep 3; fi
     exec /usr/bin/python3 "$@"
 
     """
@@ -115,4 +117,17 @@ func runModelChecks(_ checks: Checks, _ scanned: AppEnvironment, _ root: URL) as
   checks.check("a map that shows the fix as made settles it", fixer.unsettledFixes.isEmpty && fixer.report?.finding(loose.id).map(fixer.isDone) == true)
   if let made = fixer.report?.finding(loose.id) { await fixer.setDone(made, false) }
   checks.check("undo still knows the permissions from before the first run", mode() == before, "mode \(String(mode(), radix: 8)), before \(String(before, radix: 8))")
+
+  fm.createFile(atPath: slowFix.path, contents: nil)
+  fixer.notice = nil
+  let reading = Task { await fixer.plan(for: loose) }
+  try? await Task.sleep(for: .milliseconds(500))
+  fixer.beginScan()
+  checks.check(
+    "a scan does not start while a call to fix.py is still out", !fixer.isScanning && fixer.notice == fixer.l.fixStillRunning, fixer.notice ?? "none")
+  _ = await reading.value
+  try? fm.removeItem(at: slowFix)
+  fixer.beginScan()
+  checks.check("it starts once that call has returned", fixer.isScanning)
+  await fixer.stopScan()
 }

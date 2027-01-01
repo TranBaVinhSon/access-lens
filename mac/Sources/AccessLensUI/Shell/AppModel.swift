@@ -68,6 +68,8 @@ public final class AppModel {
   private var scanTask: Task<Void, Never>?
 
   public private(set) var busyFix: FindingID?
+  /// Calls to `fix.py` that have not returned. A scan rebuilds the folder they run from, so no scan starts before they do.
+  private var fixCalls = 0
   /// Fixes the app ran that the map does not show yet. They are not offered again until a map says where they stand.
   public private(set) var unsettledFixes: [FindingID: FixFailure.State] = [:]
   public var notice: String?
@@ -179,6 +181,10 @@ public final class AppModel {
 
   public func beginScan() {
     guard actsOutside, let agent, let toolchain, scanTask == nil else { return }
+    guard fixCalls == 0 else {
+      notice = l.fixStillRunning
+      return
+    }
     let request = ScanRequest(agent: agent, plan: ScanPlan(selection), language: lang)
     var target = environment
     if let freshInventory { target.inventory = freshInventory }
@@ -239,9 +245,12 @@ public final class AppModel {
     }
   }
 
-  private var fixes: FixService? {
+  /// The one way to `fix.py`, so that every call is counted. Nil when there is no inventory to fix or the tools are not found yet.
+  private func fixing<T>(_ call: (FixService) async -> T) async -> T? {
     guard actsOutside, !isSample, let toolchain else { return nil }
-    return FixService(skill: SkillRunner(environment: environment, toolchain: toolchain))
+    fixCalls += 1
+    defer { fixCalls -= 1 }
+    return await call(FixService(skill: SkillRunner(environment: environment, toolchain: toolchain)))
   }
 
   public func isDone(_ finding: Finding) -> Bool { report?.isDone(finding) ?? false }
@@ -284,11 +293,10 @@ public final class AppModel {
 
   @discardableResult
   private func record(id: String, done: Bool) async -> Bool {
-    guard let fixes else {
+    guard let result = await fixing({ done ? await $0.markDone(id) : await $0.undo(id) }) else {
       notice = whyNoFixes
       return false
     }
-    let result = done ? await fixes.markDone(id) : await fixes.undo(id)
     loadInventory()
     if case .failure(let failure) = result {
       notice = words(for: failure)
@@ -299,17 +307,15 @@ public final class AppModel {
 
   /// What `fix.py` would do for this fix. Changes nothing.
   public func plan(for finding: Finding) async -> Result<String, FixFailure> {
-    guard let fixes else { return .failure(FixFailure(message: whyNoFixes)) }
-    return await fixes.plan(finding.id.raw)
+    await fixing { await $0.plan(finding.id.raw) } ?? .failure(FixFailure(message: whyNoFixes))
   }
 
   /// Runs the fix. Screens call this only from a button the person pressed after reading the plan.
   public func run(_ finding: Finding) async -> Result<String, FixFailure> {
-    guard let fixes else { return .failure(FixFailure(message: whyNoFixes)) }
     guard unsettledFixes[finding.id] == nil else { return .failure(FixFailure(message: l.fixes.mayHaveChanged, state: .unknown)) }
     busyFix = finding.id
     defer { busyFix = nil }
-    let result = await fixes.run(finding.id.raw)
+    guard let result = await fixing({ await $0.run(finding.id.raw) }) else { return .failure(FixFailure(message: whyNoFixes)) }
     loadInventory()
     if case .failure(let failure) = result {
       if failure.state != .unchanged { unsettledFixes[finding.id] = failure.state }
