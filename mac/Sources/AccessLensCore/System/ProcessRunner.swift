@@ -178,8 +178,6 @@ public enum ProcessRunner {
           return
         }
         handle.attach(process)
-        try? out.fileHandleForWriting.close()
-        try? err.fileHandleForWriting.close()
 
         group.notify(queue: .global()) {
           continuation.resume(
