@@ -53,7 +53,6 @@ let fixesWords: [WordCase] = [
   WordCase("closeAlso") { $0.fixes.closeAlsoRemove },
   WordCase("closeAgent") { $0.fixes.closeWithAgent },
   WordCase("reqClose") { $0.fixes.requestClosing },
-  WordCase("closeLookup") { $0.fixes.lookUpClosing },
 ]
 
 private func findingSets(_ report: Report) -> [(name: String, js: String, report: Report)] {

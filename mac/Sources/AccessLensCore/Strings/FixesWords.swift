@@ -164,8 +164,8 @@ public struct FixesWords: Sendable {
   }
   public var lookUpClosing: String {
     l.pick(
-      "Ask your AI agent to look up account-closing pages (check_close.py) to get direct links.",
-      "AIエージェントに退会ページの検索（check_close.py）を頼むと、直接のリンクが表示されます。")
+      "Scan again with Public lists turned on to get direct links for closing accounts.",
+      "「公開リスト」を含めて再スキャンすると、退会ページへの直接リンクが表示されます。")
   }
 
   public var letAppDoIt: String { l.pick("Let Access Lens do it", "Access Lens に任せる") }

@@ -100,8 +100,19 @@ func runScanChecks(_ checks: Checks, _ live: AppEnvironment) async {
   let started = Date()
   let task = Task { await engine.run(ScanRequest(agent: sleeper, plan: plan, language: .en)) { _ in } }
   try? await Task.sleep(for: .seconds(2))
+  let held = await ProcessRunner.run(
+    ProcessSpec(executable: URL(fileURLWithPath: "/usr/bin/pmset"), arguments: ["-g", "assertions"], environment: [:]), timeout: .seconds(20))
   task.cancel()
   let cancelled = await task.value
+  // Another scan on this Mac holds the same marker, so only this process's own line counts.
+  func holdsActivity(_ assertions: String) -> Bool {
+    let own = "pid \(ProcessInfo.processInfo.processIdentifier)("
+    return assertions.split(whereSeparator: \.isNewline).contains { $0.contains(own) && $0.contains(ScanEngine.activity) }
+  }
+  checks.check("a running scan keeps the Mac awake", holdsActivity(held.output), String(held.output.suffix(300)))
+  let released = await ProcessRunner.run(
+    ProcessSpec(executable: URL(fileURLWithPath: "/usr/bin/pmset"), arguments: ["-g", "assertions"], environment: [:]), timeout: .seconds(20))
+  checks.check("a finished scan lets the Mac sleep again", !holdsActivity(released.output))
   checks.check("a cancelled scan stops soon and says so", cancelled.outcome == .cancelled && Date().timeIntervalSince(started) < 15, "\(cancelled.outcome) after \(Int(Date().timeIntervalSince(started))) s")
 
   environment.bundledSkill = nil

@@ -100,7 +100,11 @@ public struct ScanEngine: Sendable {
     var current: ScanProgress { apply([]) }
   }
 
+  public static let activity = "Access Lens scan"
+
   public func run(_ request: ScanRequest, update: @escaping @Sendable (ScanUpdate) -> Void) async -> ScanRecord {
+    let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: ScanEngine.activity)
+    defer { ProcessInfo.processInfo.endActivity(awake) }
     let started = Date()
     func record(_ outcome: ScanOutcome, _ progress: ScanProgress, failure: String? = nil) -> ScanRecord {
       ScanRecord(

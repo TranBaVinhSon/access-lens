@@ -85,6 +85,10 @@ func runProcessChecks(_ checks: Checks) async {
   let started = Date()
   let slow = await ProcessRunner.run(ProcessSpec(executable: shell, arguments: ["-c", "sleep 30"], environment: [:]), timeout: .milliseconds(300))
   checks.check("a program past its time limit is stopped", slow.cancelled && Date().timeIntervalSince(started) < 10)
+  let left = Date()
   let orphan = await ProcessRunner.run(ProcessSpec(executable: shell, arguments: ["-c", "(sleep 20 &) ; echo started"], environment: [:]))
-  checks.check("a child left running does not hold up the result", orphan.output.contains("started") && Date().timeIntervalSince(started) < 16)
+  let waited = Date().timeIntervalSince(left)
+  checks.check(
+    "a child left running does not hold up the result", orphan.output.contains("started") && waited < 10,
+    "waited \(waited) s, output \(orphan.output.debugDescription), code \(orphan.exitCode)")
 }
