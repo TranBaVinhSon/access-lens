@@ -205,6 +205,9 @@ private struct ScanResultView: View {
     if record.outcome != .complete, record.steps.contains(where: { $0.state != .waiting }) || record.outcome == .partial {
       StageList(progress: replayed, finished: true)
     }
+    if record.strayCommands > 0 {
+      Note(l.strayCommands(record.agent.displayName, tried: record.strayCommands, refused: record.refusedCommands))
+    }
   }
 
   private var replayed: ScanProgress {

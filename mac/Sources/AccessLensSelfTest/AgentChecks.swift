@@ -37,6 +37,17 @@ func runAgentChecks(_ checks: Checks) {
 
   let stray = replay(.claudeCode, plan, [claudeCall("x", "cat ~/.ssh/id_rsa"), claudeResult("x", failed: true, "refused")])
   checks.check("a command outside the plan is counted and changes no step", stray.strayCommands == 1 && stray.steps.allSatisfy { $0.state == .waiting })
+  let named = replay(.claudeCode, plan, [claudeCall("c", "cat scripts/scan_local.py"), claudeResult("c"), claudeCall("l", "ls scripts/scan_local.py"), claudeResult("l")])
+  checks.check("a command that only names a script does not count as running it", named.strayCommands == 2 && named.steps.allSatisfy { $0.state == .waiting })
+  let dressed = replay(.claudeCode, plan, [claudeCall("d", "cd /skill && \(scripts[0])"), claudeResult("d", failed: true, "refused"), claudeCall("e", scripts[0]), claudeResult("e")])
+  checks.check("a planned line with anything added is not that step, and the plain retry is", dressed.strayCommands == 1 && dressed.steps[0].state == .done)
+  let retried = replay(.claudeCode, plan, [claudeCall("f", scripts[0]), claudeResult("f", failed: true, "Traceback"), claudeCall("g", scripts[0]), claudeResult("g", "second try")])
+  checks.check("a failed step that is typed again and works ends done", retried.steps[0].state == .done && retried.steps[0].output == "second try" && retried.strayCommands == 0)
+  let draft = "./python3 scripts/build_map.py --draft"
+  let twoDrafts = replay(.claudeCode, plan, [claudeCall("h", draft), claudeResult("h"), claudeCall("i", draft), claudeResult("i")])
+  checks.check(
+    "a second draft build does not count as the final build",
+    twoDrafts.steps.last?.state == .waiting && twoDrafts.strayCommands == 1 && twoDrafts.steps.first { $0.command.line == draft }?.state == .done)
 
   let broken = replay(.claudeCode, plan, [
     claudeCall("a", scripts[0]), claudeResult("a", failed: true, "Traceback"), claudeCall("b", scripts[1]),
@@ -61,6 +72,18 @@ func runAgentChecks(_ checks: Checks) {
   checks.equal("Codex: a command wrapped in a login shell is matched", viaCodex.steps.map(\.state), scripts.indices.map { $0 == 2 ? .failed : .done })
   checks.equal("Codex: the summary is the last message", viaCodex.summary, "Worst hack: this computer.")
   checks.equal("Codex: problems are kept", viaCodex.problems, ["stream reconnected"])
+  let declined = #"{"type":"item.completed","item":{"id":"item_0","type":"command_execution","command":"/bin/zsh -lc '\#(scripts[0])'","aggregated_output":"","exit_code":null,"status":"declined"}}"#
+  checks.equal("Codex: a command it declined is not done", replay(.codex, plan, [codexItem("started", "item_0", scripts[0]), declined]).steps[0].state, .failed)
+  func codexTyped(_ command: String) -> String? {
+    let line = #"{"type":"item.started","item":{"id":"i","type":"command_execution","command":"\#(command)","status":"in_progress"}}"#
+    guard case .commandStarted(_, let typed)? = AgentKind.codex.events(fromLine: line).first else { return nil }
+    return typed
+  }
+  checks.equal(
+    "Codex: the shell it wraps a command in is taken off",
+    ["/bin/zsh -lc './python3 scripts/a.py --x'", #"bash -lc \"./python3 scripts/a.py --x\""#, "/bin/sh -c ./python3 scripts/a.py --x", "./python3 scripts/a.py --x"].map(codexTyped),
+    Array(repeating: "./python3 scripts/a.py --x", count: 4))
+  checks.equal("Codex: a command that only mentions a shell is left alone", codexTyped("echo zsh -lc 'x'"), "echo zsh -lc 'x'")
   let failedTurn = replay(.codex, plan, [#"{"type":"turn.failed","error":{"message":"not signed in"}}"#])
   checks.equal("Codex: a failed turn names its reason", failedTurn.finish?.failure, "not signed in")
 }

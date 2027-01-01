@@ -17,7 +17,7 @@ public enum ScanPrompt {
       Not approved or not available in the app, so each one is a gap to name in your summary:
       \(leftOut.isEmpty ? "- (none)" : leftOut)
 
-      Run these commands from the current folder, one at a time, in this order. Type each one exactly as written, with no extra flags, pipes, redirects, `cd` or chaining. Any other command is refused.
+      Run these commands from the current folder, one at a time, in this order. Type each one exactly as written, with no extra flags, pipes, redirects, `cd` or chaining. Run no other command.
 
       \(commands)
 

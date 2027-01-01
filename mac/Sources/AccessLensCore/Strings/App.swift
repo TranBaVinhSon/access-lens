@@ -97,6 +97,16 @@ extension L {
       "If \(agent) is not signed in, open Terminal, run \(command) and sign in. Then try again.",
       "\(agent) にサインインしていない場合は、Terminal で \(command) を実行してサインインしてから、もう一度お試しください。")
   }
+  public func strayCommands(_ agent: String, tried: Int, refused: Int) -> String {
+    let first = pick(
+      tried == 1 ? "\(agent) tried 1 command that was not in the plan." : "\(agent) tried \(tried) commands that were not in the plan.",
+      "\(agent) は、計画にないコマンドを \(tried) 件実行しようとしました。")
+    guard refused > 0 else { return first }
+    let second = pick(
+      refused >= tried ? (tried == 1 ? "It was refused." : "All of them were refused.") : "\(refused) of them were refused.",
+      refused >= tried ? "すべて拒否されました。" : "そのうち \(refused) 件は拒否されました。")
+    return pick("\(first) \(second)", first + second)
+  }
   public var didNotRun: String { pick("Did not run", "未実行") }
   public var stepFailed: String { pick("Failed", "失敗") }
   public func elapsed(_ seconds: Int) -> String {
@@ -139,6 +149,18 @@ extension L {
   public var scanSourcesRan: String { pick("Approved sources", "承認した対象") }
   public var scanSourcesLeftOut: String { pick("Left out, so not checked", "対象外（未確認）") }
   public var privacyTitle: String { pick("Your report stays on this Mac", "レポートはこの Mac の中だけにあります") }
+  public func agentLimits(_ agent: AgentKind) -> String {
+    switch agent {
+    case .claudeCode:
+      pick(
+        "During a scan Claude Code may run the commands you approved. Apart from those it can only read inside the scanner's own folder, which holds the scripts and none of your data. Access Lens starts it without your own Claude Code settings.",
+        "スキャン中、Claude Code が実行できるのは承認したコマンドです。それ以外にできるのは、スキャナー自身のフォルダの中を読むことだけです。このフォルダにあるのはスクリプトだけで、あなたのデータはありません。Access Lens は、あなたの Claude Code の設定を読み込まずに起動します。")
+    case .codex:
+      pick(
+        "During a scan Codex works in its own sandbox. It can read files on this Mac and run other commands, but it can change files only in the Access Lens folders and in temporary folders. Access Lens tells it to run only the commands you approved and starts it without your own Codex configuration.",
+        "スキャン中、Codex は専用のサンドボックス内で動作します。この Mac のファイルを読んだり、ほかのコマンドを実行したりできますが、変更できるのは Access Lens のフォルダと一時フォルダの中だけです。Access Lens は承認したコマンドだけを実行するよう指示し、あなたの Codex の設定を読み込まずに起動します。")
+    }
+  }
   public var privacyPoints: [String] {
     [
       pick(
@@ -147,9 +169,7 @@ extension L {
       pick(
         "Keep the inventory private. Filters can miss secrets. Your AI provider receives what the scan commands print and anything you share in chat.",
         "インベントリは非公開で保管してください。機密情報を検出できない場合があります。スキャンのコマンド出力や会話で共有した情報は AI 提供元に送信されます。"),
-      pick(
-        "During a scan your agent may run only the commands you approved. It is not given tools to read your files itself.",
-        "スキャン中、エージェントが実行できるのは承認したコマンドだけです。エージェント自身がファイルを読むためのツールは渡しません。"),
+    ] + AgentKind.allCases.map(agentLimits) + [
       pick(
         "Site icons were saved when the map was built. Nothing is fetched when you open the report.",
         "サイトのアイコンは、マップの作成時に保存したものです。レポートを開くときには何も取得しません。"),

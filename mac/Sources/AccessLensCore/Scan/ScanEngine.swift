@@ -38,10 +38,12 @@ public struct ScanRecord: Sendable, Codable, Equatable {
   public var costUSD: Double?
   public var steps: [ScanStep]
   public var approved: [ScanSource]
+  public var strayCommands: Int
+  public var refusedCommands: Int
 
   public init(
     agent: AgentKind, model: String?, started: Date, ended: Date, outcome: ScanOutcome, summary: String?, failure: String?,
-    costUSD: Double?, steps: [ScanStep], approved: [ScanSource]
+    costUSD: Double?, steps: [ScanStep], approved: [ScanSource], strayCommands: Int = 0, refusedCommands: Int = 0
   ) {
     self.agent = agent
     self.model = model
@@ -53,6 +55,8 @@ public struct ScanRecord: Sendable, Codable, Equatable {
     self.costUSD = costUSD
     self.steps = steps
     self.approved = approved
+    self.strayCommands = strayCommands
+    self.refusedCommands = refusedCommands
   }
 
   public static func load(from url: URL) -> ScanRecord? {
@@ -110,7 +114,8 @@ public struct ScanEngine: Sendable {
       ScanRecord(
         agent: request.agent.kind, model: progress.model ?? request.model, started: started, ended: Date(), outcome: outcome,
         summary: progress.summary, failure: failure, costUSD: progress.finish?.costUSD, steps: progress.steps,
-        approved: request.plan.selection.approved)
+        approved: request.plan.selection.approved, strayCommands: progress.strayCommands,
+        refusedCommands: progress.finish?.refusedCommands ?? 0)
     }
     let untouched = ScanProgress(plan: request.plan)
 
@@ -140,7 +145,7 @@ public struct ScanEngine: Sendable {
         executable: request.agent.path,
         arguments: kind.arguments(
           prompt: prompt, plan: request.plan, skill: environment.skill, output: environment.inventory, model: request.model),
-        environment: skill.variables,
+        environment: skill.variables.merging(kind.variables) { _, own in own },
         directory: environment.skill)
     ) { line in
       let events = kind.events(fromLine: line)

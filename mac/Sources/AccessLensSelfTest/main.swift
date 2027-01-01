@@ -160,8 +160,24 @@ checks.check("the prompt names the gap and the language", prompt.contains("- Mai
 let claude = AgentKind.claudeCode.arguments(prompt: prompt, plan: full, skill: URL(fileURLWithPath: "/s"), output: URL(fileURLWithPath: "/o"), model: nil)
 checks.equal("Claude Code may run each planned command and nothing else", claude.filter { $0.hasPrefix("Bash(") }, Set(full.commands).count == 9 ? full.commands.map { "Bash(\($0.line))" } : [])
 checks.check("Claude Code gets no file tools", claude.contains("--tools") && claude[claude.firstIndex(of: "--tools")! + 1] == "Bash")
-let offline = AgentKind.codex.arguments(prompt: "p", plan: ScanPlan(ScanSelection([.computer])), skill: URL(fileURLWithPath: "/s"), output: URL(fileURLWithPath: "/o"), model: nil)
-checks.check("Codex stays offline for a local scan", !offline.contains { $0.contains("network_access") } && offline.contains("workspace-write"))
+checks.check(
+  "Claude Code is started without the person's own settings, and asks nobody",
+  claude.contains("--restricted") && claude.contains("--strict-mcp-config")
+    && claude[claude.firstIndex(of: "--permission-mode")! + 1] == "manual" && claude[claude.firstIndex(of: "--permission-prompts")! + 1] == "none")
+let claudeOwn = AgentKind.claudeCode.variables
+checks.check(
+  "Claude Code waits for a slow command instead of moving it to the background",
+  claudeOwn["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] == "1" && claudeOwn["BASH_DEFAULT_TIMEOUT_MS"] == "1800000" && claudeOwn["BASH_MAX_TIMEOUT_MS"] == "1800000")
+func codexArguments(_ sources: Set<ScanSource>) -> [String] {
+  AgentKind.codex.arguments(prompt: "p", plan: ScanPlan(ScanSelection(sources)), skill: URL(fileURLWithPath: "/s"), output: URL(fileURLWithPath: "/o"), model: nil)
+}
+let offline = codexArguments([.computer])
+checks.check("Codex is told to stay offline for a local scan", offline.contains("sandbox_workspace_write.network_access=false") && offline.contains("workspace-write"))
+checks.check("Codex gets the network only for a source that goes online", codexArguments([.publicLists]).contains("sandbox_workspace_write.network_access=true"))
+checks.check(
+  "Codex is started without the person's own configuration, rules, memories or web search",
+  ["--ignore-user-config", "--ignore-rules", "--no-read-memories", "--no-subagents"].allSatisfy(offline.contains)
+    && offline[offline.firstIndex(of: "--web-search")! + 1] == "disabled")
 
 checks.section("The scanner's folder")
 do {

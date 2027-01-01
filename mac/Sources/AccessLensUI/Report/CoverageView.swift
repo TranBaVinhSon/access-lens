@@ -77,6 +77,9 @@ struct CoverageView: View {
               Text(leftOut.map { $0.title(l) }.joined(separator: l.comma)).fixedSize(horizontal: false, vertical: true)
             }
           }
+          if record.strayCommands > 0 {
+            Note(l.strayCommands(record.agent.displayName, tried: record.strayCommands, refused: record.refusedCommands))
+          }
         }
       }
     }

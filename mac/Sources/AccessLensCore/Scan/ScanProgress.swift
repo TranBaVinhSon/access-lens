@@ -33,7 +33,8 @@ public struct ScanProgress: Sendable, Equatable {
     case .started(let model):
       self.model = model ?? self.model
     case .commandStarted(let id, let command):
-      guard let index = steps.firstIndex(where: { $0.state == .waiting && command.contains("scripts/\($0.command.script)") })
+      let typed = command.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard let index = steps.firstIndex(where: { ($0.state == .waiting || $0.state == .failed) && $0.command.line == typed })
       else {
         strayCommands += 1
         return

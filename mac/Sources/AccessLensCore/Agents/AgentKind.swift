@@ -36,6 +36,16 @@ public enum AgentKind: String, CaseIterable, Sendable, Codable, Identifiable {
     }
   }
 
+  public static let commandLimit: Duration = .seconds(1800)
+
+  /// The arguments for one unattended scan.
+  ///
+  /// Claude Code gets one allow rule for each planned command, and is started without the person's own settings, so
+  /// no allow rule or permission mode of theirs can widen that. Beyond the plan it can still run commands that only
+  /// read inside the working folder, such as `ls scripts`. `AccessLensSelfTest --agent claude --probe` shows which.
+  ///
+  /// Codex cannot be held to a list of commands. Its sandbox lets it read this Mac and write only to the two folders.
+  /// It is started without the person's own configuration, so nothing adds folders, tools or network access.
   public func arguments(prompt: String, plan: ScanPlan, skill: URL, output: URL, model: String?) -> [String] {
     switch self {
     case .claudeCode:
@@ -43,17 +53,28 @@ public enum AgentKind: String, CaseIterable, Sendable, Codable, Identifiable {
       for command in plan.commands where !rules.contains("Bash(\(command.line))") {
         rules.append("Bash(\(command.line))")
       }
-      return ["-p", prompt, "--output-format", "stream-json", "--verbose", "--safe-mode", "--no-session-persistence",
-        "--tools", "Bash", "--allowedTools"] + rules
-        + ["--permission-prompts", "none", "--max-budget-usd", "5", "--model", model ?? "sonnet"]
+      return ["-p", prompt, "--output-format", "stream-json", "--verbose", "--restricted", "--safe-mode", "--strict-mcp-config",
+        "--no-session-persistence", "--tools", "Bash", "--allowedTools"] + rules
+        + ["--permission-mode", "manual", "--permission-prompts", "none", "--max-budget-usd", "5", "--model", model ?? "sonnet"]
     case .codex:
-      var arguments = ["exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", "workspace-write",
-        "--add-dir", output.path, "-C", skill.path]
-      if plan.selection.contactsNetwork {
-        arguments += ["-c", "sandbox_workspace_write.network_access=true"]
-      }
+      var arguments = ["exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules",
+        "--no-read-memories", "--no-subagents", "--web-search", "disabled", "--sandbox", "workspace-write",
+        "--add-dir", output.path, "-C", skill.path,
+        "-c", "sandbox_workspace_write.network_access=\(plan.selection.contactsNetwork)"]
       if let model { arguments += ["-m", model] }
       return arguments + [prompt]
+    }
+  }
+
+  public var variables: [String: String] {
+    switch self {
+    case .claudeCode:
+      // Claude Code moves a command that outlasts its time limit to the background and reports it as finished.
+      // The step would then count as done while it still runs, so background runs are off and the limit is long.
+      let limit = String(AgentKind.commandLimit.components.seconds * 1000)
+      return ["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "BASH_DEFAULT_TIMEOUT_MS": limit, "BASH_MAX_TIMEOUT_MS": limit]
+    case .codex:
+      return [:]
     }
   }
 
@@ -102,6 +123,18 @@ public enum AgentKind: String, CaseIterable, Sendable, Codable, Identifiable {
     }
   }
 
+  /// Codex reports a command inside the shell it started it with, as in `/bin/zsh -lc './python3 scripts/x.py'`.
+  private static func typedCommand(inShell command: String) -> String {
+    let parts = command.split(separator: " ", maxSplits: 2)
+    guard parts.count == 3, ["sh", "bash", "zsh"].contains(parts[0].split(separator: "/").last ?? ""), parts[1] == "-lc" || parts[1] == "-c"
+    else { return command }
+    let typed = parts[2]
+    for quote in ["'", "\""] where typed.count >= 2 && typed.hasPrefix(quote) && typed.hasSuffix(quote) {
+      return String(typed.dropFirst().dropLast())
+    }
+    return String(typed)
+  }
+
   private static func codexEvents(_ event: JSONObject) -> [AgentEvent] {
     let item = event.object("item")
     switch event.string("type") {
@@ -109,13 +142,13 @@ public enum AgentKind: String, CaseIterable, Sendable, Codable, Identifiable {
       return [.started(model: nil)]
     case "item.started":
       guard let item, item.string("type") == "command_execution", let id = item.string("id") else { return [] }
-      return [.commandStarted(id: id, command: item.string("command") ?? "")]
+      return [.commandStarted(id: id, command: typedCommand(inShell: item.string("command") ?? ""))]
     case "item.completed":
       guard let item, let id = item.string("id") else { return [] }
       switch item.string("type") {
       case "command_execution":
-        let failed = (item.int("exit_code") ?? 0) != 0 || item.string("status") == "failed"
-        return [.commandFinished(id: id, failed: failed, output: item.string("aggregated_output") ?? "")]
+        let worked = item.string("status") == "completed" && item.int("exit_code") == 0
+        return [.commandFinished(id: id, failed: !worked, output: item.string("aggregated_output") ?? "")]
       case "agent_message":
         return item.string("text").map { [.message($0)] } ?? []
       case "error":

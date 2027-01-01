@@ -225,6 +225,7 @@ struct ConsentView: View {
       }
       VStack(alignment: .leading, spacing: Space.s) {
         let path = model.inventoryLabel
+        if let agent = model.chosenAgent { Note(l.agentLimits(agent)) }
         Note(model.hasInventory && !fresh ? l.inventoryAdds(path) : l.inventoryNew(path))
         if model.hasInventory || fresh {
           Toggle(l.startFresh, isOn: $fresh)
