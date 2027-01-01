@@ -12,9 +12,13 @@ else {
   exit(2)
 }
 
-if let flag = CommandLine.arguments.firstIndex(of: "--agent"), CommandLine.arguments.count > flag + 1 {
-  let keep = CommandLine.arguments.firstIndex(of: "--keep").flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil }
-  await runAgentTrial(CommandLine.arguments[flag + 1], keep: keep, environment)
+func value(after flag: String) -> String? {
+  CommandLine.arguments.firstIndex(of: flag).flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil }
+}
+if let agent = value(after: "--agent") {
+  let options = AgentTrialOptions(
+    keep: value(after: "--keep"), slow: value(after: "--slow").flatMap(Int.init), probe: CommandLine.arguments.contains("--probe"))
+  await runAgentTrial(agent, options, environment)
 }
 
 checks.section("Map")
