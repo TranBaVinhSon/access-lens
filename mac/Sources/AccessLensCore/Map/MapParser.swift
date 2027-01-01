@@ -29,7 +29,13 @@ struct JSONObject {
 
   func number(_ key: String) -> Double? { (dict[key] as? NSNumber)?.doubleValue }
 
-  func int(_ key: String) -> Int? { (dict[key] as? NSNumber)?.intValue }
+  /// Anything on this Mac can write the map. A count is cut to this, which no inventory reaches and which adds up without overflow.
+  static let countLimit = 1_000_000_000
+
+  func int(_ key: String) -> Int? {
+    guard let number = dict[key] as? NSNumber else { return nil }
+    return min(max(number.intValue, -JSONObject.countLimit), JSONObject.countLimit)
+  }
 
   func strings(_ key: String) -> [String] { (dict[key] as? [Any])?.compactMap { $0 as? String } ?? [] }
 

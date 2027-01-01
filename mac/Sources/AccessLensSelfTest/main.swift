@@ -57,6 +57,21 @@ let holedMap = try? MapParser.parse(Data(holed.utf8))
 let holedPaths = holedMap?.ranking.first?.reach.map { $0.path.map { holedMap?.edges[$0].id.raw ?? "" } } ?? []
 checks.equal("an unreadable connection does not shift the steps of a way in", holedPaths.first ?? [], ["e0", "e2"])
 checks.equal("a way in with an unreadable step is left out whole", Array(holedPaths.dropFirst()), [[], []])
+func withHugeNumbers(_ value: Any) -> Any {
+  if let dict = value as? [String: Any] { return dict.mapValues(withHugeNumbers) }
+  if let list = value as? [Any] { return list.map(withHugeNumbers) }
+  if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() { return Int.max }
+  return value
+}
+if let hugeData = try? JSONSerialization.data(withJSONObject: withHugeNumbers(raw)), let huge = try? MapParser.parse(hugeData) {
+  let hugeReport = Report(huge)
+  let drawn = languages.map { l in hugeReport.overviewUse(L(l)) + hugeReport.overviewTiles(L(l)).map(\.label).joined() }.joined()
+  checks.check(
+    "a map whose every number is absurd is read and added up without a crash",
+    hugeReport.overviewShares.allSatisfy { (0...100).contains($0.percent) } && !drawn.isEmpty && hugeReport.overviewTotal > 0)
+} else {
+  checks.check("a map whose every number is absurd is read and added up without a crash", false, "it did not parse")
+}
 
 checks.section("Same answers as the HTML report")
 if let script = ReportScript(report: skill.appendingPathComponent("assets/report.html"), mapJSON: json) {
