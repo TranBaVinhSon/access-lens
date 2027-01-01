@@ -56,7 +56,8 @@ public struct Toolchain: Sendable {
 
   /// An app opened from Finder gets a bare PATH, so the login shell is asked for the real one.
   static func resolveSearchPath(_ environment: AppEnvironment) async -> [String] {
-    let inherited = (environment.variables["PATH"] ?? "/usr/bin:/bin").split(separator: ":").map(String.init)
+    // An entry that is not a full path would be looked up in whatever folder the app happens to start in.
+    let inherited = (environment.variables["PATH"] ?? "/usr/bin:/bin").split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
     if environment.isTestHome { return inherited }
 
     var entries: [String] = []
@@ -70,7 +71,7 @@ public struct Toolchain: Sendable {
     if let start = result.output.range(of: "__AL_PATH__"),
       let end = result.output.range(of: "__AL_END__", range: start.upperBound..<result.output.endIndex)
     {
-      entries = result.output[start.upperBound..<end.lowerBound].split(separator: ":").map(String.init)
+      entries = result.output[start.upperBound..<end.lowerBound].split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
     }
     let home = environment.home.path
     let usual = ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.claude/local", "\(home)/.npm-global/bin", "\(home)/.bun/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]

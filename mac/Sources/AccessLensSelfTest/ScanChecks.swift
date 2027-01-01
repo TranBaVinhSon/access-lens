@@ -43,6 +43,10 @@ func runScanChecks(_ checks: Checks, _ live: AppEnvironment) async {
   let toolchain = await Toolchain.discover(environment)
   checks.check("Python is found and new enough", toolchain.python?.isSupported == true, "\(String(describing: toolchain.python))")
   checks.check("no real agent is picked up from a test PATH", toolchain.agents.isEmpty)
+  var loosePath = environment
+  loosePath.variables["PATH"] = ".:relative/bin:\(bin.path):/usr/bin:/bin"
+  let strict = await Toolchain.discover(loosePath)
+  checks.equal("a PATH entry that is not a full path is dropped", strict.searchPath, [bin.path, "/usr/bin", "/bin"])
 
   func agent(_ name: String) -> AgentInstall {
     let path = root.appendingPathComponent(name)
