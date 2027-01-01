@@ -440,3 +440,49 @@ public struct AppSwitchStyle: ToggleStyle {
 extension ToggleStyle where Self == AppSwitchStyle {
   public static var appSwitch: AppSwitchStyle { AppSwitchStyle() }
 }
+
+struct FlowLayout: Layout {
+  var spacing: CGFloat = Space.s
+  var lineSpacing: CGFloat?
+  var alignment: VerticalAlignment = .top
+
+  private struct Line {
+    var frames: [CGRect] = []
+    var height: CGFloat = 0
+  }
+
+  private func lines(_ subviews: Subviews, width: CGFloat) -> [Line] {
+    var lines = [Line()], x: CGFloat = 0
+    for subview in subviews {
+      let natural = subview.sizeThatFits(.unspecified)
+      let size = natural.width > width ? subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) : natural
+      if x > 0 && x + size.width > width {
+        lines.append(Line())
+        x = 0
+      }
+      lines[lines.count - 1].frames.append(CGRect(origin: CGPoint(x: x, y: 0), size: size))
+      lines[lines.count - 1].height = max(lines[lines.count - 1].height, size.height)
+      x += size.width + spacing
+    }
+    return lines
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let lines = lines(subviews, width: proposal.width ?? .infinity)
+    let height = lines.map(\.height).reduce(0, +) + (lineSpacing ?? spacing) * CGFloat(lines.count - 1)
+    return CGSize(width: lines.flatMap(\.frames).map(\.maxX).max() ?? 0, height: height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    var y = bounds.minY, index = subviews.startIndex
+    for line in lines(subviews, width: bounds.width) {
+      for frame in line.frames {
+        let room = line.height - frame.height
+        let offset = alignment == .center ? room / 2 : alignment == .bottom ? room : 0
+        subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: y + offset), proposal: ProposedViewSize(frame.size))
+        index = subviews.index(after: index)
+      }
+      y += line.height + (lineSpacing ?? spacing)
+    }
+  }
+}

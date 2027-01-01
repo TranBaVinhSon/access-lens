@@ -24,7 +24,7 @@ struct ServiceSheet: View {
     let l = model.l
     let opensOthers = report.opensOthers(id), canClose = report.canClose(service), fix = report.finding(service.fix)
     if opensOthers || canClose || fix != nil {
-      ServicesFlow {
+      FlowLayout {
         if opensOthers {
           Button { model.showWhatIf(id) } label: { Label(l.whatIfQuestion(report.name(service, l)), systemImage: "scope") }
             .buttonStyle(.secondary)

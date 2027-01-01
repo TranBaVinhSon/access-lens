@@ -192,37 +192,6 @@ struct FixSteps: View {
   }
 }
 
-/// Lays labels side by side and starts a new line when they run out of room.
-struct FixFlow: Layout {
-  var spacing: CGFloat = 6
-
-  private func frames(_ width: CGFloat, _ subviews: Subviews) -> [CGRect] {
-    var frames: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
-    for view in subviews {
-      let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
-      if x > 0 && x + size.width > width {
-        (x, y) = (0, y + lineHeight + spacing)
-        lineHeight = 0
-      }
-      frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
-      x += size.width + spacing
-      lineHeight = max(lineHeight, size.height)
-    }
-    return frames
-  }
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let frames = frames(proposal.width ?? .infinity, subviews)
-    return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    for (view, frame) in zip(subviews, frames(bounds.width, subviews)) {
-      view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
-    }
-  }
-}
-
 struct FixGoneSheet: View {
   @Environment(AppModel.self) private var model
 

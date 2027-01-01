@@ -102,7 +102,7 @@ private struct OverviewVerdictBar: View {
         }
         .frame(height: 28)
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        OverviewFlow(spacing: Space.xl, lineSpacing: Space.s) {
+        FlowLayout(spacing: Space.xl, lineSpacing: Space.s) {
           ForEach(shares) { share in
             Button { model.showServices(.list, filter: share.verdict) } label: {
               HStack(spacing: 6) {

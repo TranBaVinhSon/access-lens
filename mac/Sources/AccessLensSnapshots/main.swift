@@ -54,8 +54,8 @@ func run() async {
   }
   let lang = option("--lang").flatMap(Lang.init(rawValue:)) ?? .en
   let dark = arguments.contains("--dark")
-  let size = (option("--size") ?? preview?.defaultSize ?? Preview.overview.defaultSize).split(separator: "x").compactMap { Double($0) }
-  guard size.count == 2 else {
+  let asked = (option("--size") ?? preview.flatMap(\.defaultSize) ?? (preview == nil ? "1180x780" : "")).split(separator: "x").compactMap { Double($0) }
+  guard asked.count == 2 || (asked.isEmpty && option("--size") == nil) else {
     print("--size is not WxH.")
     exit(2)
   }
@@ -76,11 +76,13 @@ func run() async {
 
   let app = NSApplication.shared
   app.setActivationPolicy(.accessory)
+  let host = asked.isEmpty ? NSHostingView(rootView: screen) : NSHostingView(rootView: AnyView(screen.frame(width: asked[0], height: asked[1])))
+  let size = asked.isEmpty ? [host.fittingSize.width, host.fittingSize.height] : asked
   let frame = NSRect(x: -30_000, y: -30_000, width: size[0], height: size[1])
-  let window = OffscreenWindow(contentRect: frame, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+  let style: NSWindow.StyleMask = preview?.isSheet == true ? [.borderless] : [.titled, .fullSizeContentView]
+  let window = OffscreenWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
   window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-  window.titlebarAppearsTransparent = preview?.isSheet ?? false
-  window.contentView = NSHostingView(rootView: screen.frame(width: size[0], height: size[1]))
+  window.contentView = host
   window.setFrame(frame, display: true)
   window.orderFrontRegardless()
 

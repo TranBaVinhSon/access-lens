@@ -29,7 +29,7 @@ struct ChangesView: View {
 
         if !report.map.removed.isEmpty {
           VStack(alignment: .leading, spacing: Space.m) {
-            SectionHeader(l.removedByYou, symbol: "link.badge.plus")
+            SectionHeader(l.removedByYou, symbol: "checkmark.circle")
             Note(l.removedByYouNote)
             RowList(Array(report.map.removed.enumerated()).map { Numbered(id: $0.offset, value: $0.element) }) { item in
               LogRow(LogLine(id: item.id, time: report.clock.short(item.value.at, l), isNew: false, title: l(item.value.text), detail: ""))

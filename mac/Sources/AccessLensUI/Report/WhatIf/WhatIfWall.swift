@@ -34,7 +34,7 @@ struct WhatIfWall: View {
   }
 
   private func legend(_ l: L) -> some View {
-    FlowLayout(spacing: Space.l, lineSpacing: Space.xs) {
+    FlowLayout(spacing: Space.l, lineSpacing: Space.xs, alignment: .center) {
       if !answer.getsIn.isEmpty { LegendItem(count: answer.getsIn.count, text: l.whatIf.state(.getsIn), state: .getsIn) }
       if !answer.atRisk.isEmpty { LegendItem(count: answer.atRisk.count, text: l.whatIf.state(.atRisk), state: .atRisk) }
       LegendItem(count: report.whatIfUnaffected(answer), text: l.whatIf.plainMeans, state: nil)

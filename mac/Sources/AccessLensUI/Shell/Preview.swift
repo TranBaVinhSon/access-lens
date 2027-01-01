@@ -9,7 +9,7 @@ public enum Preview: String, CaseIterable, Sendable {
   case sheetService = "sheet-service", sheetRemove = "sheet-remove", sheetFix = "sheet-fix", sheetClose = "sheet-close", sheetPrivacy = "sheet-privacy"
 
   public var isSheet: Bool { rawValue.hasPrefix("sheet-") }
-  public var defaultSize: String { isSheet ? "560x680" : "1180x780" }
+  public var defaultSize: String? { isSheet ? nil : "1180x780" }
 
   @MainActor
   public func model(lang: Lang) -> AppModel? {

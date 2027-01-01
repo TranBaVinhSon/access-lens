@@ -232,15 +232,20 @@ public struct SheetFrame<Icon: View, Content: View>: View {
       }
       .padding(Space.xl)
       Divider()
-      ScrollView {
-        VStack(alignment: .leading, spacing: Space.l) { content }
-          .padding(Space.xl)
-          .frame(maxWidth: .infinity, alignment: .leading)
+      ViewThatFits(in: .vertical) {
+        body(of: content)
+        ScrollView { body(of: content) }
       }
+      .frame(maxHeight: 540)
     }
     .frame(width: 560)
-    .frame(minHeight: 320, maxHeight: 680)
     .background(Theme.card)
+  }
+
+  private func body(of content: Content) -> some View {
+    VStack(alignment: .leading, spacing: Space.l) { content }
+      .padding(Space.xl)
+      .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 

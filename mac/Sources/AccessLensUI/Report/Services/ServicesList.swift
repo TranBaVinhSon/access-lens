@@ -95,7 +95,7 @@ private struct ServiceFilters: View {
         tools
       }
       VStack(alignment: .leading, spacing: Space.m) {
-        ServicesFlow(spacing: 6) { verdictChips }
+        FlowLayout(spacing: 6) { verdictChips }
         tools
       }
     }

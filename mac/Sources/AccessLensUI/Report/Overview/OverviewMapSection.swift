@@ -93,7 +93,7 @@ private struct OverviewLegend: View {
 
   var body: some View {
     let l = model.l
-    OverviewFlow(spacing: Space.l, lineSpacing: Space.xs) {
+    FlowLayout(spacing: Space.l, lineSpacing: Space.xs) {
       entry(l.level(.full), .full)
       entry(l.level(.write), .write)
       entry(l.level(.read), .read)
@@ -281,13 +281,13 @@ private struct OverviewFocusInspector: View {
   var body: some View {
     let l = model.l, node = map.focus, name = report.name(node, l)
     OverviewInspectorFrame(node: node, name: name, detail: node.domain ?? l(node.note) ?? "") {
-      OverviewFlow(spacing: Space.xl, lineSpacing: Space.m) {
+      FlowLayout(spacing: Space.xl, lineSpacing: Space.m) {
         OverviewFactView(l.overview.verdict) { Chip(verdict: node.verdict ?? .unknown, l) }
         ForEach(report.overviewFacts(map, l), id: \.label) { OverviewFactView($0) }
       }
       if let reason = l(node.reason) { Text(reason).font(.callout).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true) }
       Note(l.overview.hint)
-      OverviewFlow {
+      FlowLayout {
         Button(l.overview.details) { model.sheet = .service(node.id) }.buttonStyle(.primary)
         OverviewWhatIfButton(report: report, node: node)
       }
@@ -305,14 +305,14 @@ private struct OverviewLineInspector: View {
     let l = model.l, it = line.connection, other = report.name(it.other, l), middle = report.name(focus, l)
     let finding = report.finding(for: it), tags = report.overviewTags(it, l)
     OverviewInspectorFrame(node: it.other, name: other, detail: line.side == .inbound ? "\(other) → \(middle)" : "\(middle) → \(other)") {
-      OverviewFlow(spacing: Space.xl, lineSpacing: Space.m) {
+      FlowLayout(spacing: Space.xl, lineSpacing: Space.m) {
         OverviewFactView(l.overview.access) { Chip(report.levelText(it, l), tone: chipTone(it.tone)) }
         ForEach(report.overviewFacts(it, l), id: \.label) { OverviewFactView($0) }
       }
       if !tags.isEmpty {
         VStack(alignment: .leading, spacing: 6) {
           if it.kind == .access { Text(l.overview.itCan).font(.caption).foregroundStyle(Theme.soft) }
-          OverviewFlow(spacing: 6, lineSpacing: 6) {
+          FlowLayout(spacing: 6, lineSpacing: 6) {
             ForEach(tags, id: \.self) { tag in
               Text(tag)
                 .font(.callout)
@@ -327,7 +327,7 @@ private struct OverviewLineInspector: View {
       if it.kind == .key && it.other.note != nil { OverviewKeyPlaces(file: report.keyFile(it.other, l), more: Array(it.other.places.dropFirst())) }
       if let finding { warning(finding, l) }
       if it.removal != nil || it.other.type.isReal {
-        OverviewFlow {
+        FlowLayout {
           if let removal = it.removal {
             Button { model.sheet = .removeConnection(removal.edge.id) } label: { Label(l.overview.remove(it.kind), systemImage: "minus.circle") }
               .buttonStyle(AppButtonStyle(finding?.isOverviewUrgent == true ? .danger : .primary))

@@ -28,7 +28,7 @@ struct RemoveSheet: View {
       if !text.canDoNow.isEmpty {
         VStack(alignment: .leading, spacing: Space.s) {
           Text(w.canDoNow).font(.callout.weight(.semibold)).foregroundStyle(Theme.ink)
-          FixFlow {
+          FlowLayout(spacing: 6) {
             ForEach(text.canDoNow, id: \.self) { item in
               Text(item)
                 .font(.callout)

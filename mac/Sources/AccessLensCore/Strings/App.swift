@@ -132,7 +132,6 @@ extension L {
   public func summaryBy(_ agent: String, _ when: String) -> String { pick("\(agent), \(when)", "\(agent)・\(when)") }
   public var showMore: String { pick("Show more", "続きを表示") }
   public var showLess: String { pick("Show less", "折りたたむ") }
-  public var comingSoon: String { pick("This part of the report is being built.", "この画面は準備中です。") }
 
   public func skillIsAt(_ folder: String) -> String {
     pick("The Access Lens skill is in \(folder). Read its SKILL.md first.", "access-lens スキルは \(folder) にあります。最初に SKILL.md を読んでください。")

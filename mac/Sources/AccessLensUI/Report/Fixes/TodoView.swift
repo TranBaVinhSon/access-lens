@@ -75,7 +75,7 @@ private struct FixFilterBar: View {
   let select: (FixFilter) -> Void
 
   var body: some View {
-    FixFlow(spacing: Space.s) {
+    FlowLayout {
       ForEach(report.fixFilters, id: \.self) { filter in
         let chosen = filter == selection
         Button { select(filter) } label: {

@@ -14,7 +14,7 @@ struct WhatIfWayIn: View {
     Card {
       VStack(alignment: .leading, spacing: Space.m) {
         Text(reach.state == .getsIn ? l.whatIf.howIn(name) : l.whatIf.howRisk(name)).font(.headline).foregroundStyle(Theme.ink)
-        FlowLayout(spacing: Space.s, lineSpacing: 6) {
+        FlowLayout(spacing: Space.s, lineSpacing: 6, alignment: .center) {
           ChainLabel(text: report.name(answer.node, l), fill: Theme.ink, ink: Theme.background, border: Theme.ink)
           ForEach(steps) { step in
             HStack(spacing: Space.s) {

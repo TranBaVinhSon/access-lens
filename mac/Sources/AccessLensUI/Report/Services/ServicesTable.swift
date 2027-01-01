@@ -92,37 +92,6 @@ struct ServicesColumns: Layout {
   }
 }
 
-/// Lays its views out like words: on one line while they fit, then on the next.
-struct ServicesFlow: Layout {
-  var spacing = Space.s
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let frames = frames(subviews, width: proposal.width ?? .infinity)
-    return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    for (view, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
-      view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
-    }
-  }
-
-  private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
-    var origin = CGPoint.zero, lineHeight: CGFloat = 0
-    return subviews.map { view in
-      let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
-      if origin.x > 0 && origin.x + size.width > width {
-        origin = CGPoint(x: 0, y: origin.y + lineHeight + spacing)
-        lineHeight = 0
-      }
-      let frame = CGRect(origin: origin, size: size)
-      origin.x += size.width + spacing
-      lineHeight = max(lineHeight, size.height)
-      return frame
-    }
-  }
-}
-
 extension String {
   var breakable: String {
     replacingOccurrences(of: #"([_/@])|(?=\.\w)"#, with: "$1\u{200B}", options: .regularExpression)
