@@ -45,6 +45,12 @@ public struct Report: Sendable {
   private let sharedNames: Set<String>
   public var ticked: Set<FindingID> = []
 
+  /// When a source was last read. Ticking a fix builds the map again and moves `generated`, so that is not the scan date.
+  public var lastChecked: String {
+    let read = map.coverage.compactMap { entry in entry.at.flatMap { at in MapDate(at).map { (at, $0) } } }
+    return read.max { $0.1 < $1.1 }?.0 ?? map.generated
+  }
+
   public init(_ map: AccessMap, zone: TimeZone = .current) {
     self.map = map
     clock = ReportClock(generated: map.generated, zone: zone)

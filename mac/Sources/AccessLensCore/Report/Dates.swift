@@ -65,6 +65,11 @@ public struct ReportClock: Sendable {
   }
 
   public func day(_ text: String?, _ l: L) -> String { MapDate(text)?.day(l.lang, zone: zone) ?? "" }
+
+  public func day(_ moment: Date, _ l: L) -> String {
+    moment.formatted(
+      Date.FormatStyle(locale: l.lang.locale, calendar: Calendar(identifier: .gregorian), timeZone: zone).year().month(.abbreviated).day())
+  }
   public func short(_ text: String?, _ l: L) -> String { MapDate(text)?.short(l.lang, zone: zone) ?? "" }
 
   /// "Today", "12 days ago", "5 months ago", "Dec 2024", or "No record".

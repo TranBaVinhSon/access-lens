@@ -26,6 +26,15 @@ func runAgentChecks(_ checks: Checks) {
   claude.append(#"{"type":"result","subtype":"success","is_error":false,"result":"Worst hack: this computer.","total_cost_usd":0.12,"permission_denials":[]}"#)
   let done = replay(.claudeCode, plan, claude)
   checks.check("Claude Code: every step ends done", done.unfinished.isEmpty && done.fraction == 1)
+  func record(of progress: ScanProgress) -> ScanRecord {
+    ScanRecord(
+      agent: .claudeCode, model: nil, started: Date(), ended: Date(), outcome: .partial, summary: nil, failure: nil, costUSD: nil,
+      steps: progress.steps, approved: plan.selection.approved)
+  }
+  checks.equal("a scan that ran every command has no unfinished part", record(of: done).unfinishedStages, [])
+  checks.equal(
+    "a scan that stopped after its first command names the parts that did not finish",
+    record(of: replay(.claudeCode, plan, [claudeCall("a", scripts[0]), claudeResult("a")])).unfinishedStages, [.publicLists, .map])
   checks.equal("Claude Code: the summary is the result text", done.summary, "Worst hack: this computer.")
   checks.equal("Claude Code: the model and cost are read", "\(done.model ?? "") \(done.finish?.costUSD ?? 0)", "claude-sonnet-5-6 0.12")
   checks.equal("Claude Code: narration is kept", done.messages, ["The local scan is done."])

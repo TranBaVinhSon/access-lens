@@ -59,6 +59,15 @@ public struct ScanRecord: Sendable, Codable, Equatable {
     self.refusedCommands = refusedCommands
   }
 
+  public var unfinishedStages: [ScanStageKind] {
+    var first = 0
+    return ScanPlan(ScanSelection(Set(approved))).stages.compactMap { stage in
+      defer { first += stage.commands.count }
+      let own = steps.filter { (first..<first + stage.commands.count).contains($0.id) }
+      return own.count == stage.commands.count && own.allSatisfy { $0.state == .done } ? nil : stage.kind
+    }
+  }
+
   public static func load(from url: URL) -> ScanRecord? {
     guard let data = try? Data(contentsOf: url) else { return nil }
     let decoder = JSONDecoder()

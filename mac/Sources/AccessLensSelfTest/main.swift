@@ -72,6 +72,19 @@ if let hugeData = try? JSONSerialization.data(withJSONObject: withHugeNumbers(ra
 } else {
   checks.check("a map whose every number is absurd is read and added up without a crash", false, "it did not parse")
 }
+func reportWithReads(_ at: (Int) -> String?) -> Report? {
+  var changed = raw
+  changed["coverage"] = rows("coverage").enumerated().map { index, row in
+    var row = row
+    row["at"] = at(index)
+    return row
+  }
+  return (try? JSONSerialization.data(withJSONObject: changed)).flatMap { try? MapParser.parse($0) }.map { Report($0) }
+}
+checks.equal(
+  "the last check is the newest read of a source, not the day the map was built again",
+  reportWithReads { $0 == 1 ? "2031-03-02T10:00:00Z" : "2031-03-01" }?.lastChecked, "2031-03-02T10:00:00Z")
+checks.equal("with no read on record, the last check is when the map was built", reportWithReads { _ in nil }?.lastChecked, map.generated)
 
 checks.section("Same answers as the HTML report")
 if let script = ReportScript(report: skill.appendingPathComponent("assets/report.html"), mapJSON: json) {

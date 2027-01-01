@@ -146,6 +146,9 @@ extension L {
   }
 
   public var lastScanTitle: String { pick("The last scan", "前回のスキャン") }
+  public func scanGaps(_ parts: String) -> String {
+    pick("These parts did not finish, so the map has gaps: \(parts)", "次の部分が完了しなかったため、マップに抜けがあります：\(parts)")
+  }
   public var stillStarting: String {
     pick("Access Lens is still getting ready. Try again in a moment.", "Access Lens はまだ準備中です。少し待ってから、もう一度お試しください。")
   }

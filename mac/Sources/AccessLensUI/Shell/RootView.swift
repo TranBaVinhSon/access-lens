@@ -132,7 +132,7 @@ private struct SidebarFooter: View {
       Divider()
       if let report = model.report, !model.isSample {
         VStack(alignment: .leading, spacing: 2) {
-          Text(l.lastScanned(report.clock.day(report.map.generated, l))).font(.caption).foregroundStyle(Theme.soft)
+          Text(l.lastScanned(report.clock.day(report.lastChecked, l))).font(.caption).foregroundStyle(Theme.soft)
           if let record = model.scanRecord {
             Text(record.agent.displayName).font(.caption).foregroundStyle(Theme.soft)
           }
@@ -181,7 +181,7 @@ public struct AgentSummaryCard: View {
             Image(systemName: "sparkles").foregroundStyle(Theme.accent)
             Text(l.fromYourAgent).font(.headline)
             Spacer()
-            Text(l.summaryBy(record.agent.displayName, report.clock.day(report.map.generated, l))).font(.caption).foregroundStyle(Theme.soft)
+            Text(l.summaryBy(record.agent.displayName, report.clock.day(record.ended, l))).font(.caption).foregroundStyle(Theme.soft)
           }
           let paragraphs = summary.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
           Text((expanded ? paragraphs : Array(paragraphs.prefix(2))).joined(separator: "\n\n"))

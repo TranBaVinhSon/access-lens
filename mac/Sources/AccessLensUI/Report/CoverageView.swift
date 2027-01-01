@@ -66,7 +66,7 @@ struct CoverageView: View {
       SectionHeader(l.lastScanTitle, symbol: "arrow.triangle.2.circlepath")
       Card {
         VStack(alignment: .leading, spacing: Space.m) {
-          Text(l.summaryBy(record.agent.displayName, report.clock.day(report.map.generated, l))).font(.body.weight(.medium))
+          Text(l.summaryBy(record.agent.displayName, report.clock.day(record.ended, l))).font(.body.weight(.medium))
           VStack(alignment: .leading, spacing: Space.xs) {
             Text(l.scanSourcesRan).font(.callout).foregroundStyle(Theme.soft)
             Text(record.approved.map { $0.title(l) }.joined(separator: l.comma)).fixedSize(horizontal: false, vertical: true)
@@ -76,6 +76,12 @@ struct CoverageView: View {
               Text(l.scanSourcesLeftOut).font(.callout).foregroundStyle(Theme.riskText)
               Text(leftOut.map { $0.title(l) }.joined(separator: l.comma)).fixedSize(horizontal: false, vertical: true)
             }
+          }
+          let unfinished = record.unfinishedStages
+          if !unfinished.isEmpty {
+            Text(l.scanGaps(unfinished.map { $0.title(l) }.joined(separator: l.comma)))
+              .foregroundStyle(Theme.riskText)
+              .fixedSize(horizontal: false, vertical: true)
           }
           if record.strayCommands > 0 {
             Note(l.strayCommands(record.agent.displayName, tried: record.strayCommands, refused: record.refusedCommands))
