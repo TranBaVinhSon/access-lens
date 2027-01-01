@@ -146,6 +146,14 @@ extension L {
   }
 
   public var lastScanTitle: String { pick("The last scan", "前回のスキャン") }
+  public var quitWhileScanningTitle: String { pick("A scan is running", "スキャンを実行中です") }
+  public var quitWhileScanningText: String {
+    pick(
+      "Quitting stops the scan and your agent. What was already read stays in your inventory.",
+      "終了すると、スキャンとエージェントを停止します。読み取り済みの内容はインベントリに残ります。")
+  }
+  public var stopAndQuit: String { pick("Stop the scan and quit", "スキャンを中止して終了") }
+  public var keepScanning: String { pick("Keep scanning", "スキャンを続ける") }
   public var scanSourcesRan: String { pick("Approved sources", "承認した対象") }
   public var scanSourcesLeftOut: String { pick("Left out, so not checked", "対象外（未確認）") }
   public var privacyTitle: String { pick("Your report stays on this Mac", "レポートはこの Mac の中だけにあります") }

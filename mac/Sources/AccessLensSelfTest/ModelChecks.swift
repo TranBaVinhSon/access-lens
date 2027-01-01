@@ -52,4 +52,18 @@ func runModelChecks(_ checks: Checks, _ scanned: AppEnvironment, _ root: URL) as
       && fresh.map { fm.fileExists(atPath: $0.appendingPathComponent("map.json").path) } == true,
     "\(String(describing: app.scanResult?.outcome)) \(app.scanResult?.failure ?? "")")
   checks.check("the old inventory is left as it was", fm.fileExists(atPath: old.appendingPathComponent("map.json").path))
+
+  let sleepy = model(mode: "sleep")
+  await sleepy.findTools()
+  sleepy.beginScan()
+  try? await Task.sleep(for: .seconds(2))
+  let asked = Date()
+  await sleepy.stopScan()
+  let left = await ProcessRunner.run(
+    ProcessSpec(executable: URL(fileURLWithPath: "/usr/bin/pgrep"), arguments: ["-f", agents.path], environment: [:]), timeout: .seconds(10))
+  checks.check(
+    "stopping the scan for a quit ends the agent and waits for it",
+    !sleepy.isScanning && sleepy.scanResult?.outcome == .cancelled && left.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && Date().timeIntervalSince(asked) < 15,
+    "\(String(describing: sleepy.scanResult?.outcome)), still running: \(left.output)")
 }

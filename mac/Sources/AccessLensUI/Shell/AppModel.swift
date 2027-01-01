@@ -217,6 +217,13 @@ public final class AppModel {
 
   public var isScanning: Bool { scanTask != nil }
 
+  /// Returns once the agent has ended.
+  public func stopScan() async {
+    guard let scanTask else { return }
+    scanTask.cancel()
+    await scanTask.value
+  }
+
   public func leaveScan() {
     scanResult = nil
     progress = nil
