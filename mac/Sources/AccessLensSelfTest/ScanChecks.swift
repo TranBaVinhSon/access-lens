@@ -174,4 +174,6 @@ func runScanChecks(_ checks: Checks, _ live: AppEnvironment) async {
   }
   let nothing = await fixes.plan("--yes")
   checks.check("an id that looks like an option is refused", (try? nothing.get()) == nil)
+
+  await runModelChecks(checks, environment, root)
 }

@@ -11,6 +11,6 @@ let package = Package(
     .target(name: "AccessLensUI", dependencies: ["AccessLensCore"], swiftSettings: swift5),
     .executableTarget(name: "AccessLens", dependencies: ["AccessLensUI"], swiftSettings: swift5),
     .executableTarget(name: "AccessLensSnapshots", dependencies: ["AccessLensUI"], swiftSettings: swift5),
-    .executableTarget(name: "AccessLensSelfTest", dependencies: ["AccessLensCore"], swiftSettings: swift5),
+    .executableTarget(name: "AccessLensSelfTest", dependencies: ["AccessLensCore", "AccessLensUI"], swiftSettings: swift5),
   ]
 )

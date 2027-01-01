@@ -58,6 +58,8 @@ public final class AppModel {
 
   public var chosenAgent: AgentKind? { didSet { defaults?.set(chosenAgent?.rawValue, forKey: "agent") } }
   public var selection: ScanSelection = .full
+  /// Where the next scan writes after the person asked for a fresh inventory. It becomes the inventory only once that scan gives a map.
+  public private(set) var freshInventory: URL?
   public private(set) var phase: ScanPhase?
   public private(set) var progress: ScanProgress?
   public private(set) var scanStarted: Date?
@@ -161,20 +163,22 @@ public final class AppModel {
   }
 
   public func useFreshInventory(_ fresh: Bool) {
-    let base = environment.home.appendingPathComponent(".access-lens", isDirectory: true)
-    if fresh {
-      let stamp = Date().formatted(.iso8601.year().month().day())
-      environment.inventory = base.appendingPathComponent("audit-\(stamp)", isDirectory: true)
-    } else {
-      environment.inventory = base
+    guard fresh else {
+      freshInventory = nil
+      return
     }
-    defaults?.set(environment.inventory.path, forKey: "inventory")
+    let now = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date())
+    let stamp = String(
+      format: "%04d-%02d-%02d-%02d%02d%02d", now.year ?? 0, now.month ?? 0, now.day ?? 0, now.hour ?? 0, now.minute ?? 0, now.second ?? 0)
+    freshInventory = environment.home.appendingPathComponent(".access-lens/audit-\(stamp)", isDirectory: true)
   }
 
   public func beginScan() {
     guard actsOutside, let agent, let toolchain, scanTask == nil else { return }
     let request = ScanRequest(agent: agent, plan: ScanPlan(selection), language: lang)
-    let engine = ScanEngine(environment: environment, toolchain: toolchain)
+    var target = environment
+    if let freshInventory { target.inventory = freshInventory }
+    let engine = ScanEngine(environment: target, toolchain: toolchain)
     phase = .preparing
     progress = ScanProgress(plan: request.plan)
     scanResult = nil
@@ -184,7 +188,7 @@ public final class AppModel {
       let record = await engine.run(request) { update in
         Task { @MainActor in self?.take(update) }
       }
-      self?.finishScan(record)
+      self?.finishScan(record, inventory: target.inventory)
     }
   }
 
@@ -196,14 +200,22 @@ public final class AppModel {
     }
   }
 
-  private func finishScan(_ record: ScanRecord) {
+  private func finishScan(_ record: ScanRecord, inventory: URL) {
     scanTask = nil
     phase = nil
     scanResult = record
-    if record.outcome == .complete || record.outcome == .partial { loadInventory() }
+    guard record.outcome == .complete || record.outcome == .partial else { return }
+    if inventory != environment.inventory {
+      environment.inventory = inventory
+      defaults?.set(inventory.path, forKey: "inventory")
+    }
+    freshInventory = nil
+    loadInventory()
   }
 
   public func cancelScan() { scanTask?.cancel() }
+
+  public var isScanning: Bool { scanTask != nil }
 
   public func leaveScan() {
     scanResult = nil
@@ -289,8 +301,12 @@ public final class AppModel {
     return [text, l.skillIsAt(environment.skill.path), inventory.map(l.inventoryIsAt)].compactMap { $0 }.joined(separator: " ")
   }
 
-  public var inventoryLabel: String {
-    let path = environment.inventory.path, home = environment.home.path
+  public var inventoryLabel: String { label(environment.inventory) }
+
+  public var scanInventoryLabel: String { label(freshInventory ?? environment.inventory) }
+
+  private func label(_ folder: URL) -> String {
+    let path = folder.path, home = environment.home.path
     return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
   }
 }

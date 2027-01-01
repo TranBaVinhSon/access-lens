@@ -190,7 +190,6 @@ struct AgentPickerView: View {
 
 struct ConsentView: View {
   @Environment(AppModel.self) private var model
-  @State private var fresh = false
 
   private static let groups: [(KeyPath<L, String>, [ScanSource])] = [
     (\.groupMac, [.computer, .commandHistory, .aiConversations]),
@@ -224,13 +223,12 @@ struct ConsentView: View {
         }
       }
       VStack(alignment: .leading, spacing: Space.s) {
-        let path = model.inventoryLabel
+        let path = model.scanInventoryLabel, fresh = model.freshInventory != nil
         if let agent = model.chosenAgent { Note(l.agentLimits(agent)) }
         Note(model.hasInventory && !fresh ? l.inventoryAdds(path) : l.inventoryNew(path))
         if model.hasInventory || fresh {
-          Toggle(l.startFresh, isOn: $fresh)
+          Toggle(l.startFresh, isOn: Binding(get: { model.freshInventory != nil }, set: { model.useFreshInventory($0) }))
             .toggleStyle(.checkbox)
-            .onChange(of: fresh) { _, value in model.useFreshInventory(value) }
         }
       }
     } footer: {
