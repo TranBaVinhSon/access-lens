@@ -79,7 +79,7 @@ struct FixCard: View {
       }
       if finding.removal == nil && finding.action == nil {
         CopyButton(
-          w.copyForAgent, text: w.askToExplain(finding.id.raw), symbol: "sparkles",
+          w.copyForAgent, text: model.agentRequest(w.askToExplain(finding.id.raw)), symbol: "sparkles",
           prominent: !done && main == nil && finding.command == nil)
       }
       Spacer(minLength: Space.s)

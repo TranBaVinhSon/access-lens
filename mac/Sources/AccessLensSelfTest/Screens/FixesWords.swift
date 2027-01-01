@@ -33,12 +33,10 @@ let fixesWords: [WordCase] = [
   WordCase("selfDone") { $0.fixes.comeBackAndTick },
   WordCase("agentDo") { $0.fixes.agentExplains },
   WordCase("reqRm", ["ab12"]) { $0.fixes.requestRemoval("ab12") },
-  WordCase("whyNot", ["GitHub"]) { $0.fixes.whyNotHere("GitHub") },
   WordCase("actDo.chmod", ["~/.npmrc"]) { $0.fixes.willDo(.chmod, path: "~/.npmrc") },
   WordCase("actDo.aws_key_off") { $0.fixes.willDo(.awsKeyOff, path: nil) },
   WordCase("actDo.gh_deploy_key") { $0.fixes.willDo(.githubDeployKey, path: nil) },
   WordCase("actDo.gh_ssh_key") { $0.fixes.willDo(.githubSSHKey, path: nil) },
-  WordCase("agentRun") { $0.fixes.agentRuns },
   WordCase("reqFix", ["ab12"]) { $0.fixes.requestFix("ab12") },
   WordCase("closeT", ["Canva"]) { $0.fixes.closeTitle("Canva") },
   WordCase("closeLevel") { $0.fixes.howHard },
@@ -115,7 +113,7 @@ func fixesChecks(_ checks: Checks, _ script: ReportScript, _ report: Report, _ l
     guard let plan else { return [] }
     let text = report.removalText(plan, l)
     return [
-      text.title, text.why ?? "", text.canDoNow.joined(separator: "|"), text.effect, text.steps.joined(separator: "|"), text.whyNotHere, text.request,
+      text.title, text.why ?? "", text.canDoNow.joined(separator: "|"), text.effect, text.steps.joined(separator: "|"), text.request,
       plan.page.url.absoluteString, plan.ends.map { "\(report.name($0.from, l)) > \(report.name($0.to, l))" } ?? "",
     ]
   }
@@ -125,7 +123,7 @@ func fixesChecks(_ checks: Checks, _ script: ReportScript, _ report: Report, _ l
     const es=f&&f.edges?f.edges.map(i=>EID[i]).filter(Boolean):e?[e]:[],means=[...new Set(es.flatMap(x=>x.kind==="mail"?[t("readMail")]:(tx(x,"means")||[])))];
     return [login?t("rmTitleLogin",what,at):key?t("rmTitleKey",what,at):t("rmTitle",what,at),f?tx(f,"say")||tx(f,"why"):"",login?"":means.map(cap).join("|"),
     login?t("rmEffectLogin",what,at):key?t("rmEffectKey"):t("rmEffect",what,at),
-    [rm.exact?t("selfExact",what,at):t("selfList",what,at),rm.press?t("press",rm.press):t("pressAny",what),t("selfDone")].join("|"),t("whyNot",at),t("reqRm",id),rm.url,
+    [rm.exact?t("selfExact",what,at):t("selfList",what,at),rm.press?t("press",rm.press):t("pressAny",what),t("selfDone")].join("|"),t("reqRm",id),rm.url,
     A&&B?nm(login?B:A)+" > "+nm(login?A:B):""]})
     """
   let edges = report.map.edges.filter { $0.removal != nil }

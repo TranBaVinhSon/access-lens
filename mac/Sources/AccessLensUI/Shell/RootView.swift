@@ -273,7 +273,7 @@ struct PrivacySheet: View {
           Text(point).fixedSize(horizontal: false, vertical: true)
         }
       }
-      Text(model.environment.inventory.path).font(.callout.monospaced()).foregroundStyle(Theme.soft).textSelection(.enabled)
+      Text(model.inventoryLabel).font(.callout.monospaced()).foregroundStyle(Theme.soft).textSelection(.enabled)
     }
   }
 }

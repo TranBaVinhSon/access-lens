@@ -2,7 +2,14 @@ import Foundation
 
 public struct FixFailure: Error, Sendable, Equatable, CustomStringConvertible {
   public var message: String
-  public init(message: String) { self.message = message }
+  /// The change itself went through and only the map could not be built again. Doing it once more would be wrong.
+  public var changed: Bool
+
+  public init(message: String, changed: Bool = false) {
+    self.message = message
+    self.changed = changed
+  }
+
   public var description: String { message }
 }
 
@@ -36,7 +43,7 @@ public struct FixService: Sendable {
     guard result.succeeded else { return .failure(FixFailure(message: FixService.explain(result))) }
     if rebuild {
       let built = await skill.script("build_map.py", ["--draft"], timeout: .seconds(300))
-      guard built.succeeded else { return .failure(FixFailure(message: FixService.explain(built))) }
+      guard built.succeeded else { return .failure(FixFailure(message: FixService.explain(built), changed: true)) }
     }
     return .success(result.output.trimmingCharacters(in: .whitespacesAndNewlines))
   }

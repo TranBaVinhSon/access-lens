@@ -224,7 +224,7 @@ struct ConsentView: View {
         }
       }
       VStack(alignment: .leading, spacing: Space.s) {
-        let path = (model.environment.inventory.path as NSString).abbreviatingWithTildeInPath
+        let path = model.inventoryLabel
         Note(model.hasInventory && !fresh ? l.inventoryAdds(path) : l.inventoryNew(path))
         if model.hasInventory || fresh {
           Toggle(l.startFresh, isOn: $fresh)

@@ -37,7 +37,8 @@ public final class AppModel {
   public private(set) var environment: AppEnvironment
   public private(set) var toolchain: Toolchain?
   private let defaults: UserDefaults?
-  /// Snapshots and tests draw the app without opening a browser or touching the clipboard.
+  /// Snapshots draw the app with this off. Then nothing opens a browser, touches the clipboard, writes a file,
+  /// or starts a script, a scan or an agent's session. Looking for tools still asks each one for its version.
   public var actsOutside = true
 
   public var lang: Lang { didSet { defaults?.set(lang.rawValue, forKey: "language") } }
@@ -88,6 +89,7 @@ public final class AppModel {
     let found = await Toolchain.discover(environment)
     toolchain = found
     if chosenAgent.flatMap(found.agent) == nil { chosenAgent = found.agents.first?.kind }
+    if actsOutside { _ = try? SkillRunner(environment: environment, toolchain: found).install() }
   }
 
   public var hasInventory: Bool { FileManager.default.fileExists(atPath: environment.map.path) }
@@ -171,7 +173,7 @@ public final class AppModel {
   }
 
   public func beginScan() {
-    guard let agent, let toolchain, scanTask == nil else { return }
+    guard actsOutside, let agent, let toolchain, scanTask == nil else { return }
     let request = ScanRequest(agent: agent, plan: ScanPlan(selection), language: lang)
     let engine = ScanEngine(environment: environment, toolchain: toolchain)
     phase = .preparing
@@ -216,7 +218,7 @@ public final class AppModel {
   }
 
   private var fixes: FixService? {
-    guard !isSample, let toolchain else { return nil }
+    guard actsOutside, !isSample, let toolchain else { return nil }
     return FixService(skill: SkillRunner(environment: environment, toolchain: toolchain))
   }
 
@@ -250,8 +252,8 @@ public final class AppModel {
     let result = done ? await fixes.markDone(id) : await fixes.undo(id)
     loadInventory()
     if case .failure(let failure) = result {
-      notice = failure.message
-      return false
+      notice = failure.changed ? l.recordedNotShown(failure.message) : failure.message
+      return failure.changed
     }
     return true
   }
@@ -282,6 +284,14 @@ public final class AppModel {
     scanStarted = Date(timeIntervalSinceNow: -47)
   }
 
-  /// Where the skill's instructions are, for a request the person copies to their agent.
-  public var skillFolder: String { environment.skill.path }
+  public func agentRequest(_ text: String) -> String {
+    let standard = environment.home.appendingPathComponent(".access-lens", isDirectory: true)
+    let inventory = environment.inventory.standardizedFileURL == standard.standardizedFileURL ? nil : environment.inventory.path
+    return [text, l.skillIsAt(environment.skill.path), inventory.map(l.inventoryIsAt)].compactMap { $0 }.joined(separator: " ")
+  }
+
+  public var inventoryLabel: String {
+    let path = environment.inventory.path, home = environment.home.path
+    return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+  }
 }

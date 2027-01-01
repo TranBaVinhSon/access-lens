@@ -87,8 +87,8 @@ public struct FixesWords: Sendable {
   }
   public func whyNotHere(_ at: String) -> String {
     l.pick(
-      "Why isn't this one click? This report is a file on your computer, so it can't sign in anywhere. \(at) only lets an app be removed on its own page, by you.",
-      "なぜワンクリックでできないのか：このレポートはあなたのパソコン上のファイルで、どこにもサインインできません。\(at) では、アプリの解除は本人が \(at) のページで行う必要があります。")
+      "Why isn't this one click? Access Lens never signs in to your accounts. \(at) only lets an app be removed on its own page, by you.",
+      "なぜワンクリックでできないのか：Access Lens があなたのアカウントにサインインすることはありません。\(at) では、アプリの解除は本人が \(at) のページで行う必要があります。")
   }
 
   public func willDo(_ kind: FixAction.Kind, path: String?) -> String {
@@ -114,8 +114,8 @@ public struct FixesWords: Sendable {
   }
   public var agentRuns: String {
     l.pick(
-      "Paste this into the AI agent you use this skill with. It shows you the plan, asks once, makes the change, then checks it.",
-      "これを、このスキルを使っているAIエージェントに貼り付けてください。計画を示して一度だけ確認し、変更を行い、結果を確かめます。")
+      "Paste this into your AI agent. It shows you the plan, asks once, makes the change, then checks it.",
+      "これを AI エージェントに貼り付けてください。計画を示して一度だけ確認し、変更を行い、結果を確かめます。")
   }
   public func requestFix(_ id: String) -> String {
     l.pick(
@@ -175,6 +175,11 @@ public struct FixesWords: Sendable {
   public var runFix: String { l.pick("Make this change", "この変更を実行") }
   public var running: String { l.pick("Making the change and updating your map…", "変更を行い、マップを更新しています…") }
   public var runDone: String { l.pick("What was done", "実行した内容") }
+  public var changedNotShown: String {
+    l.pick(
+      "The change was made, but the report could not be updated. Do not run it again. Scan again to see it.",
+      "変更は完了しましたが、レポートを更新できませんでした。もう一度実行せず、再スキャンして確認してください。")
+  }
   public var runFailed: String {
     l.pick("This did not finish. Read the message before you try again.", "完了できませんでした。メッセージを確認してから、もう一度お試しください。")
   }

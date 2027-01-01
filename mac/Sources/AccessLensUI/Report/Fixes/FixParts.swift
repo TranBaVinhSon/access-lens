@@ -167,7 +167,7 @@ struct FixAgentWay: View {
   var body: some View {
     FixWay(title, symbol: "sparkles") {
       Note(note)
-      CopyButton(model.l.fixes.copyRequest, text: request)
+      CopyButton(model.l.fixes.copyRequest, text: model.agentRequest(request))
     }
   }
 }

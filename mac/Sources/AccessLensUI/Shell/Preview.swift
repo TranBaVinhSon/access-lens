@@ -13,7 +13,12 @@ public enum Preview: String, CaseIterable, Sendable {
 
   @MainActor
   public func model(lang: Lang) -> AppModel? {
-    let environment = AppEnvironment.live()
+    let live = AppEnvironment.live()
+    let home = URL(fileURLWithPath: "/Users/you", isDirectory: true)
+    let environment = AppEnvironment(
+      home: home, inventory: home.appendingPathComponent(".access-lens", isDirectory: true),
+      support: home.appendingPathComponent("Library/Application Support/Access Lens", isDirectory: true),
+      bundledSkill: live.bundledSkill, sampleMap: live.sampleMap, isTestHome: true, variables: [:])
     let model = AppModel(environment: environment, defaults: nil)
     model.actsOutside = false
     model.lang = lang

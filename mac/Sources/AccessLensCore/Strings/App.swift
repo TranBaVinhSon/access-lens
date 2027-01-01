@@ -134,6 +134,20 @@ extension L {
   public var showLess: String { pick("Show less", "折りたたむ") }
   public var comingSoon: String { pick("This part of the report is being built.", "この画面は準備中です。") }
 
+  public func skillIsAt(_ folder: String) -> String {
+    pick("The Access Lens skill is in \(folder). Read its SKILL.md first.", "access-lens スキルは \(folder) にあります。最初に SKILL.md を読んでください。")
+  }
+  public func inventoryIsAt(_ folder: String) -> String {
+    pick(
+      "Set ACCESS_LENS_OUT=\(folder) so the scripts use my inventory.",
+      "スクリプトが私のインベントリを使うよう、ACCESS_LENS_OUT=\(folder) を設定してください。")
+  }
+  public func recordedNotShown(_ why: String) -> String {
+    pick(
+      "This was recorded, but the report could not be updated. Scan again to see it.\n\n\(why)",
+      "記録しましたが、レポートを更新できませんでした。再スキャンすると反映されます。\n\n\(why)")
+  }
+
   public var lastScanTitle: String { pick("The last scan", "前回のスキャン") }
   public var scanSourcesRan: String { pick("Approved sources", "承認した対象") }
   public var scanSourcesLeftOut: String { pick("Left out, so not checked", "対象外（未確認）") }

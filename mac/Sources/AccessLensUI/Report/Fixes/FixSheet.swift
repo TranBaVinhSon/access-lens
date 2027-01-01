@@ -43,7 +43,11 @@ struct FixSheet: View {
   }
 
   private var isFinished: Bool {
-    if case .success = outcome { true } else { false }
+    switch outcome {
+    case .success: true
+    case .failure(let failure): failure.changed
+    case nil: false
+    }
   }
 
   @ViewBuilder private func inApp(_ finding: Finding) -> some View {
@@ -54,6 +58,10 @@ struct FixSheet: View {
       FixRemark(text: w.runDone, symbol: "checkmark.circle.fill", color: Theme.good)
       FixCode(text: text)
       Note(w.runAfter(canBeUndone: finding.action?.kind.canBeUndone ?? false))
+      Button(l.close) { dismiss() }.buttonStyle(.primary)
+    } else if case .failure(let failure) = outcome, failure.changed {
+      FixRemark(text: w.changedNotShown, symbol: "exclamationmark.triangle.fill", color: Theme.riskText)
+      FixCode(text: failure.message)
       Button(l.close) { dismiss() }.buttonStyle(.primary)
     } else if case .failure(let failure) = outcome {
       FixRemark(text: w.runFailed, symbol: "exclamationmark.circle.fill", color: Theme.getsIn)
