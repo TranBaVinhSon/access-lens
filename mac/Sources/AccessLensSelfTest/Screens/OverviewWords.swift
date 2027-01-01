@@ -130,7 +130,7 @@ func overviewChecks(_ checks: Checks, _ script: ReportScript, _ report: Report, 
       t("mapL",nm(f)),String(conn(f.id).inn.length),t("mapR",nm(f)),String(conn(f.id).out.length)])})()
     """)
   same(
-    "the accounts with a What if", report.services.filter { report.overviewReaches($0.id) }.map(\.id.raw),
+    "the accounts with a What if", report.services.filter { report.opensOthers($0.id) }.map(\.id.raw),
     "SVC.filter(n=>R[n.id]&&hits(R[n.id]).length).map(n=>n.id)")
   same("the first fixes", report.overviewFixes.map(\.id.raw), "D.findings.filter(f=>!f.fixed).slice(0,3).map(f=>f.id)")
   same(

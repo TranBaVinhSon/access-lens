@@ -109,8 +109,6 @@ extension Report {
     guard !names.isEmpty else { return nil }
     return l.overview.notChecked(l.and(names.count > 4 ? names.prefix(3) + [l.nMore(names.count - 3)] : names))
   }
-
-  public func overviewReaches(_ id: NodeID) -> Bool { rankings[id].map { !hits($0).isEmpty } ?? false }
 }
 
 extension Report {
@@ -122,7 +120,7 @@ extension Report {
         return (node: node, count: c.inbound.count + c.outbound.count)
       }
       .filter { $0.count > 0 }
-      .stablySorted { a, b in
+      .sorted { a, b in
         let accountA = a.node.type == .account, accountB = b.node.type == .account
         if accountA != accountB { return accountA }
         if a.count != b.count { return a.count > b.count }
@@ -135,7 +133,7 @@ extension Report {
   public func overviewOrder(_ connections: [Connection], _ l: L) -> [Connection] {
     connections
       .map { (connection: $0, hasFix: finding(for: $0) != nil, name: name($0.other, l)) }
-      .stablySorted { a, b in
+      .sorted { a, b in
         if a.hasFix != b.hasFix { return a.hasFix }
         if a.connection.level != b.connection.level { return a.connection.level > b.connection.level }
         if a.connection.other.crit != b.connection.other.crit { return a.connection.other.crit > b.connection.other.crit }
@@ -203,13 +201,5 @@ extension Report {
     case .signIn, .key:
       return []
     }
-  }
-}
-
-extension Array {
-  fileprivate func stablySorted(_ before: (Element, Element) -> Bool) -> [Element] {
-    enumerated()
-      .sorted { a, b in before(a.element, b.element) || (!before(b.element, a.element) && a.offset < b.offset) }
-      .map(\.element)
   }
 }

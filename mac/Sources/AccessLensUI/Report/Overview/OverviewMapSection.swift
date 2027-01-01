@@ -437,7 +437,7 @@ private struct OverviewWhatIfButton: View {
   let node: Node
 
   var body: some View {
-    if report.overviewReaches(node.id) {
+    if report.opensOthers(node.id) {
       Button { model.showWhatIf(node.id) } label: { Label(model.l.whatIfQuestion(report.name(node, model.l)), systemImage: "scope") }
         .buttonStyle(.secondary)
     }
