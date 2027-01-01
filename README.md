@@ -101,6 +101,20 @@ Any agent that can read a file and run a command will do. Start with this reques
 
 Some agents, such as Codex, keep commands from writing outside your project or from using the network. Allow read access to the sources you select and write access to `~/.access-lens`. Some optional checks need network access. Your agent asks you for this when it gets there. Allow it for these commands only. In a container or a cloud session the skill sees the files there, not yours, so run it on your own computer.
 
+## Use the Mac app
+
+The `mac` folder holds a native macOS app for people who would rather click than type requests to an agent. You open the app, choose Claude Code or Codex, and approve the sources. The app asks that agent to run the same scripts, then shows the report in its own window.
+
+The app and the skill use the same folder, `~/.access-lens`. A scan from the app also writes `report.html`, and a scan through the skill appears in the app.
+
+No download exists yet. Build the app from this repository:
+
+```bash
+mac/scripts/build-app.sh
+```
+
+[Access Lens for Mac](mac/README.md) lists the requirements and describes how to open the build and how a scan works.
+
 ## Ask your agent
 
 Ask in your own words. Each of these requests starts the skill:
@@ -247,6 +261,7 @@ python3 access-lens/scripts/selftest.py
 | `access-lens/references/` | The list of settings pages and the data format |
 | `access-lens/assets/` | The report template and the service catalog |
 | `access-lens.skill` | The packaged skill, built from the `access-lens` folder |
+| `mac/` | The macOS app, which runs the skill through your agent and shows the report in a window |
 
 After you change a file in `access-lens/`, rebuild the package:
 
