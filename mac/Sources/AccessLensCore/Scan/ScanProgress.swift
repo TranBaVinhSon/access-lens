@@ -28,6 +28,12 @@ public struct ScanProgress: Sendable, Equatable {
     steps = plan.commands.enumerated().map { ScanStep(id: $0.offset, command: $0.element) }
   }
 
+  public init(plan: ScanPlan, steps saved: [ScanStep]) {
+    self.init(plan: plan)
+    let fitsPlan = saved.count == steps.count && zip(saved, steps).allSatisfy { $0.id == $1.id && $0.command == $1.command }
+    if fitsPlan { steps = saved }
+  }
+
   public mutating func apply(_ event: AgentEvent) {
     switch event {
     case .started(let model):

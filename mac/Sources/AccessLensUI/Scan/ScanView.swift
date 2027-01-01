@@ -203,21 +203,15 @@ private struct ScanResultView: View {
       }
     }
     if record.outcome != .complete, record.steps.contains(where: { $0.state != .waiting }) || record.outcome == .partial {
-      StageList(progress: replayed, finished: true)
+      StageList(progress: savedProgress, finished: true)
     }
     if record.strayCommands > 0 {
       Note(l.strayCommands(record.agent.displayName, tried: record.strayCommands, refused: record.refusedCommands))
     }
   }
 
-  private var replayed: ScanProgress {
-    var progress = ScanProgress(plan: ScanPlan(ScanSelection(Set(record.approved))))
-    for step in record.steps where step.state != .waiting {
-      let id = "step-\(step.id)"
-      progress.apply(.commandStarted(id: id, command: step.command.line))
-      if step.state != .running { progress.apply(.commandFinished(id: id, failed: step.state == .failed, output: step.output)) }
-    }
-    return progress
+  private var savedProgress: ScanProgress {
+    ScanProgress(plan: ScanPlan(ScanSelection(Set(record.approved))), steps: record.steps)
   }
 
   private var symbol: String {

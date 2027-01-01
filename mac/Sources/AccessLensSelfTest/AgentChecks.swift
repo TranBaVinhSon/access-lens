@@ -32,9 +32,12 @@ func runAgentChecks(_ checks: Checks) {
       steps: progress.steps, approved: plan.selection.approved)
   }
   checks.equal("a scan that ran every command has no unfinished part", record(of: done).unfinishedStages, [])
-  checks.equal(
-    "a scan that stopped after its first command names the parts that did not finish",
-    record(of: replay(.claudeCode, plan, [claudeCall("a", scripts[0]), claudeResult("a")])).unfinishedStages, [.publicLists, .map])
+  let stopped = replay(.claudeCode, plan, [claudeCall("a", scripts[0]), claudeResult("a")])
+  checks.equal("a scan that stopped after its first command names the parts that did not finish", record(of: stopped).unfinishedStages, [.publicLists, .map])
+  checks.check("a saved scan shows each step as it ended", ScanProgress(plan: plan, steps: stopped.steps).steps == stopped.steps)
+  checks.check(
+    "steps saved for another plan are not shown as this plan's",
+    ScanProgress(plan: ScanPlan(ScanSelection([.computer])), steps: stopped.steps).steps.allSatisfy { $0.state == .waiting })
   checks.equal("Claude Code: the summary is the result text", done.summary, "Worst hack: this computer.")
   checks.equal("Claude Code: the model and cost are read", "\(done.model ?? "") \(done.finish?.costUSD ?? 0)", "claude-sonnet-5-6 0.12")
   checks.equal("Claude Code: narration is kept", done.messages, ["The local scan is done."])
