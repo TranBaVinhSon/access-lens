@@ -68,6 +68,8 @@ public final class AppModel {
   private var scanTask: Task<Void, Never>?
 
   public private(set) var busyFix: FindingID?
+  /// Fixes the app ran that the map does not show yet. They are not offered again until a map says where they stand.
+  public private(set) var unsettledFixes: [FindingID: FixFailure.State] = [:]
   public var notice: String?
 
   public init(environment: AppEnvironment = .live(), defaults: UserDefaults? = .standard) {
@@ -99,9 +101,11 @@ public final class AppModel {
   @discardableResult
   public func loadInventory() -> Bool {
     guard let data = try? Data(contentsOf: environment.map), let map = try? MapParser.parse(data) else { return false }
-    report = Report(map)
+    let loaded = Report(map)
+    report = loaded
     isSample = false
     scanRecord = ScanRecord.load(from: environment.scanRecord)
+    unsettledFixes = unsettledFixes.filter { id, _ in loaded.finding(id).map { !loaded.isDone($0) } ?? false }
     return true
   }
 
@@ -242,9 +246,12 @@ public final class AppModel {
 
   public func isDone(_ finding: Finding) -> Bool { report?.isDone(finding) ?? false }
 
+  /// The sample and a drawing of the app have no inventory to write to.
+  private var hasNoInventory: Bool { isSample || !actsOutside }
+
   /// Ticks a fix as done or not. On a real inventory this is recorded by `fix.py` and the map is rebuilt.
   public func setDone(_ finding: Finding, _ done: Bool) async {
-    if fixes == nil {
+    if hasNoInventory {
       if done { report?.ticked.insert(finding.id) } else { report?.ticked.remove(finding.id) }
       return
     }
@@ -257,38 +264,56 @@ public final class AppModel {
   /// Returns whether it was recorded. The sample report records nothing.
   @discardableResult
   public func setRemoved(_ edge: EdgeID, _ removed: Bool) async -> Bool {
-    guard fixes != nil else {
+    if hasNoInventory {
       notice = l.sampleNote
       return false
     }
     return await record(id: edge.raw, done: removed)
   }
 
+  private var whyNoFixes: String { hasNoInventory ? l.sampleNote : l.stillStarting }
+
+  private func words(for failure: FixFailure) -> String {
+    switch failure.state {
+    case .unchanged: failure.message
+    case .changed: l.recordedNotShown(failure.message)
+    case .unknown: l.fixes.mayHaveChanged
+    }
+  }
+
   @discardableResult
   private func record(id: String, done: Bool) async -> Bool {
-    guard let fixes else { return false }
+    guard let fixes else {
+      notice = whyNoFixes
+      return false
+    }
     let result = done ? await fixes.markDone(id) : await fixes.undo(id)
     loadInventory()
     if case .failure(let failure) = result {
-      notice = failure.changed ? l.recordedNotShown(failure.message) : failure.message
-      return failure.changed
+      notice = words(for: failure)
+      return failure.state == .changed
     }
     return true
   }
 
   /// What `fix.py` would do for this fix. Changes nothing.
   public func plan(for finding: Finding) async -> Result<String, FixFailure> {
-    guard let fixes else { return .failure(FixFailure(message: l.sampleNote)) }
+    guard let fixes else { return .failure(FixFailure(message: whyNoFixes)) }
     return await fixes.plan(finding.id.raw)
   }
 
   /// Runs the fix. Screens call this only from a button the person pressed after reading the plan.
   public func run(_ finding: Finding) async -> Result<String, FixFailure> {
-    guard let fixes else { return .failure(FixFailure(message: l.sampleNote)) }
+    guard let fixes else { return .failure(FixFailure(message: whyNoFixes)) }
+    guard unsettledFixes[finding.id] == nil else { return .failure(FixFailure(message: l.fixes.mayHaveChanged, state: .unknown)) }
     busyFix = finding.id
     defer { busyFix = nil }
     let result = await fixes.run(finding.id.raw)
     loadInventory()
+    if case .failure(let failure) = result {
+      if failure.state != .unchanged { unsettledFixes[finding.id] = failure.state }
+      if sheet != .fix(finding.id) { notice = failure.state == .unchanged ? "\(l.fixes.runFailed)\n\n\(failure.message)" : words(for: failure) }
+    }
     return result
   }
 

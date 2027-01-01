@@ -175,5 +175,17 @@ func runScanChecks(_ checks: Checks, _ live: AppEnvironment) async {
   let nothing = await fixes.plan("--yes")
   checks.check("an id that looks like an option is refused", (try? nothing.get()) == nil)
 
+  let hung = root.appendingPathComponent("hung-bin")
+  try? fm.createDirectory(at: hung, withIntermediateDirectories: true)
+  let wrapper = "#!/bin/sh\nif [ \"$1 $2\" = \"scripts/fix.py run\" ]; then sleep 30; fi\nexec /usr/bin/python3 \"$@\"\n"
+  fm.createFile(atPath: hung.appendingPathComponent("python3").path, contents: Data(wrapper.utf8), attributes: [.posixPermissions: 0o755])
+  var slowTools = toolchain
+  slowTools.python = PythonInstall(path: hung.appendingPathComponent("python3"), version: toolchain.python?.version ?? [3, 9])
+  let impatient = FixService(skill: SkillRunner(environment: environment, toolchain: slowTools), limit: .seconds(2))
+  let stopped = await impatient.run(loose.id.raw)
+  checks.check(
+    "a fix stopped part way is reported as unknown, not as safe to try again",
+    { if case .failure(let failure) = stopped { return failure.state == .unknown } else { return false } }(), "\(stopped)")
+
   await runModelChecks(checks, environment, root)
 }

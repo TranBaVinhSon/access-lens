@@ -23,7 +23,7 @@ struct FixSheet: View {
   }
 
   private var needsPlan: Bool {
-    guard plan == nil, model.canRunFixes, let finding = model.report?.finding(id) else { return false }
+    guard plan == nil, model.canRunFixes, model.unsettledFixes[id] == nil, let finding = model.report?.finding(id) else { return false }
     return !model.isDone(finding)
   }
 
@@ -43,11 +43,8 @@ struct FixSheet: View {
   }
 
   private var isFinished: Bool {
-    switch outcome {
-    case .success: true
-    case .failure(let failure): failure.changed
-    case nil: false
-    }
+    if case .success = outcome { return true }
+    return model.unsettledFixes[id] != nil
   }
 
   @ViewBuilder private func inApp(_ finding: Finding) -> some View {
@@ -59,9 +56,9 @@ struct FixSheet: View {
       FixCode(text: text)
       Note(w.runAfter(canBeUndone: finding.action?.kind.canBeUndone ?? false))
       Button(l.close) { dismiss() }.buttonStyle(.primary)
-    } else if case .failure(let failure) = outcome, failure.changed {
-      FixRemark(text: w.changedNotShown, symbol: "exclamationmark.triangle.fill", color: Theme.riskText)
-      FixCode(text: failure.message)
+    } else if let state = model.unsettledFixes[finding.id] {
+      FixRemark(text: state == .changed ? w.changedNotShown : w.mayHaveChanged, symbol: "exclamationmark.triangle.fill", color: Theme.riskText)
+      if case .failure(let failure) = outcome { FixCode(text: failure.message) }
       Button(l.close) { dismiss() }.buttonStyle(.primary)
     } else if case .failure(let failure) = outcome {
       FixRemark(text: w.runFailed, symbol: "exclamationmark.circle.fill", color: Theme.getsIn)

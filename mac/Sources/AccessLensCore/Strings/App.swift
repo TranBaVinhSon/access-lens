@@ -146,6 +146,9 @@ extension L {
   }
 
   public var lastScanTitle: String { pick("The last scan", "前回のスキャン") }
+  public var stillStarting: String {
+    pick("Access Lens is still getting ready. Try again in a moment.", "Access Lens はまだ準備中です。少し待ってから、もう一度お試しください。")
+  }
   public var quitWhileScanningTitle: String { pick("A scan is running", "スキャンを実行中です") }
   public var quitWhileScanningText: String {
     pick(

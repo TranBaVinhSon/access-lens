@@ -180,6 +180,11 @@ public struct FixesWords: Sendable {
       "The change was made, but the report could not be updated. Do not run it again. Scan again to see it.",
       "変更は完了しましたが、レポートを更新できませんでした。もう一度実行せず、再スキャンして確認してください。")
   }
+  public var mayHaveChanged: String {
+    l.pick(
+      "This was stopped before it finished, so the change may or may not have been made. Do not run it again. Look at the page to see where it stands, then scan again.",
+      "完了する前に停止したため、変更が行われたかどうかは分かりません。もう一度実行せず、ページで状態を確認してから再スキャンしてください。")
+  }
   public var runFailed: String {
     l.pick("This did not finish. Read the message before you try again.", "完了できませんでした。メッセージを確認してから、もう一度お試しください。")
   }

@@ -23,6 +23,17 @@ func runModelChecks(_ checks: Checks, _ scanned: AppEnvironment, _ root: URL) as
     while model.isScanning { try? await Task.sleep(for: .milliseconds(100)) }
   }
 
+  let early = model()
+  early.loadInventory()
+  guard let noted = early.report?.openFindings.first(where: { $0.action == nil }) else {
+    checks.check("the scanned inventory opens in the model", false)
+    return
+  }
+  await early.setDone(noted, true)
+  checks.check(
+    "a tick made before the tools are found is refused out loud, not kept in memory",
+    early.notice == early.l.stillStarting && !early.isDone(noted), "notice \(early.notice ?? "none")")
+
   let app = model()
   await app.findTools()
   app.loadInventory()
@@ -66,4 +77,42 @@ func runModelChecks(_ checks: Checks, _ scanned: AppEnvironment, _ root: URL) as
     !sleepy.isScanning && sleepy.scanResult?.outcome == .cancelled && left.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       && Date().timeIntervalSince(asked) < 15,
     "\(String(describing: sleepy.scanResult?.outcome)), still running: \(left.output)")
+
+  let broken = root.appendingPathComponent("broken-bin"), breakMap = root.appendingPathComponent("break-map")
+  try? fm.createDirectory(at: broken, withIntermediateDirectories: true)
+  let wrapper = """
+    #!/bin/sh
+    if [ "$1" = "scripts/build_map.py" ] && [ -e "\(breakMap.path)" ]; then echo "the map could not be built" >&2; exit 1; fi
+    exec /usr/bin/python3 "$@"
+
+    """
+  fm.createFile(atPath: broken.appendingPathComponent("python3").path, contents: Data(wrapper.utf8), attributes: [.posixPermissions: 0o755])
+  let fixer = model(python: broken)
+  await fixer.findTools()
+  fixer.loadInventory()
+  guard let loose = fixer.report?.openFindings.first(where: { $0.action?.kind == .chmod }), let file = loose.action?.path else {
+    checks.check("the fake home has a file others can read", false)
+    return
+  }
+  let target = file.hasPrefix("~/") ? scanned.home.appendingPathComponent(String(file.dropFirst(2))).path : file
+  func mode() -> Int { (try? fm.attributesOfItem(atPath: target)[.posixPermissions] as? Int) ?? -1 }
+  func state(_ result: Result<String, FixFailure>) -> FixFailure.State? {
+    if case .failure(let failure) = result { return failure.state }
+    return nil
+  }
+  let before = mode()
+  fm.createFile(atPath: breakMap.path, contents: nil)
+  let first = await fixer.run(loose)
+  checks.check(
+    "a fix that went through without a new map is remembered as made",
+    state(first) == .changed && fixer.unsettledFixes[loose.id] == .changed && mode() == 0o600 && before != 0o600, "\(first)")
+  checks.check("the window says how a fix ended when its panel is closed", fixer.notice == fixer.l.recordedNotShown("the map could not be built"), fixer.notice ?? "none")
+  let second = await fixer.run(loose)
+  checks.check("it is not run a second time", state(second) == .unknown && fixer.unsettledFixes[loose.id] == .changed)
+
+  try? fm.removeItem(at: breakMap)
+  await fixer.setDone(noted, true)
+  checks.check("a map that shows the fix as made settles it", fixer.unsettledFixes.isEmpty && fixer.report?.finding(loose.id).map(fixer.isDone) == true)
+  if let made = fixer.report?.finding(loose.id) { await fixer.setDone(made, false) }
+  checks.check("undo still knows the permissions from before the first run", mode() == before, "mode \(String(mode(), radix: 8)), before \(String(before, radix: 8))")
 }
