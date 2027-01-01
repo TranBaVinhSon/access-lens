@@ -183,13 +183,13 @@ public struct AgentSummaryCard: View {
             Spacer()
             Text(l.summaryBy(record.agent.displayName, report.clock.day(report.map.generated, l))).font(.caption).foregroundStyle(Theme.soft)
           }
-          Text(summary)
+          let paragraphs = summary.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+          Text((expanded ? paragraphs : Array(paragraphs.prefix(2))).joined(separator: "\n\n"))
             .font(.callout)
             .foregroundStyle(Theme.ink)
-            .lineLimit(expanded ? nil : 5)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
-          if summary.count > 320 {
+          if paragraphs.count > 2 {
             TextLink(expanded ? l.showLess : l.showMore, symbol: expanded ? "chevron.up" : "chevron.down") { expanded.toggle() }
           }
         }
