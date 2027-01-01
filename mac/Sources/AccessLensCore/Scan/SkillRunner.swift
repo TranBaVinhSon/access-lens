@@ -1,0 +1,109 @@
+import CryptoKit
+import Foundation
+
+public enum SkillError: Error, CustomStringConvertible, Equatable {
+  case skillMissing
+  case pythonMissing
+  case installFailed(String)
+  case selfTestFailed(String)
+
+  public var description: String {
+    switch self {
+    case .skillMissing: "The scanner that ships with the app is missing."
+    case .pythonMissing: "Python 3.9 or newer was not found."
+    case .installFailed(let why): "The scanner could not be set up: \(why)"
+    case .selfTestFailed(let tail): "The scanner failed its own check, so nothing was scanned.\n\(tail)"
+    }
+  }
+}
+
+public struct SkillRunner: Sendable {
+  public let environment: AppEnvironment
+  public let toolchain: Toolchain
+
+  public init(environment: AppEnvironment, toolchain: Toolchain) {
+    self.environment = environment
+    self.toolchain = toolchain
+  }
+
+  public var variables: [String: String] {
+    var path = toolchain.searchPath
+    if let folder = toolchain.python?.path.deletingLastPathComponent().path {
+      path.removeAll { $0 == folder }
+      path.insert(folder, at: 0)
+    }
+    return environment.childVariables(searchPath: path)
+  }
+
+  public func script(_ name: String, _ arguments: [String] = [], timeout: Duration = .seconds(600)) async -> ProcessResult {
+    guard let python = toolchain.python else {
+      return ProcessResult(exitCode: -1, output: "", errors: "", cancelled: false, launchFailure: SkillError.pythonMissing.description)
+    }
+    return await ProcessRunner.run(
+      ProcessSpec(executable: python.path, arguments: ["scripts/\(name)"] + arguments, environment: variables, directory: environment.skill),
+      timeout: timeout)
+  }
+
+  /// Copies the shipped skill into the working folder when the two differ, and returns what it now holds.
+  @discardableResult
+  public func install() throws -> String {
+    guard let source = environment.bundledSkill else { throw SkillError.skillMissing }
+    let fm = FileManager.default
+    do {
+      let wanted = try SkillRunner.digest(of: source)
+      if (try? SkillRunner.digest(of: environment.skill)) == wanted { return wanted }
+      try fm.createDirectory(at: environment.support, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+      if fm.fileExists(atPath: environment.skill.path) { try fm.removeItem(at: environment.skill) }
+      try fm.createDirectory(at: environment.skill, withIntermediateDirectories: true)
+      for file in try SkillRunner.files(in: source) {
+        let target = environment.skill.appendingPathComponent(file)
+        try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.copyItem(at: source.appendingPathComponent(file), to: target)
+      }
+      return wanted
+    } catch let error as SkillError {
+      throw error
+    } catch {
+      throw SkillError.installFailed(error.localizedDescription)
+    }
+  }
+
+  public func selfTestIfNeeded(digest: String) async throws {
+    let marker = environment.support.appendingPathComponent("selftest-passed")
+    if (try? String(contentsOf: marker, encoding: .utf8)) == digest { return }
+    guard let python = toolchain.python else { throw SkillError.pythonMissing }
+    var variables = self.variables
+    for name in ["ACCESS_LENS_HOME", "ACCESS_LENS_OUT"] { variables.removeValue(forKey: name) }
+    let result = await ProcessRunner.run(
+      ProcessSpec(executable: python.path, arguments: ["scripts/selftest.py"], environment: variables, directory: environment.skill),
+      timeout: .seconds(600))
+    guard result.succeeded else {
+      let tail = (result.output + result.errors).split(whereSeparator: \.isNewline).suffix(6).joined(separator: "\n")
+      throw SkillError.selfTestFailed(result.launchFailure ?? tail)
+    }
+    try? digest.write(to: marker, atomically: true, encoding: .utf8)
+  }
+
+  static func files(in folder: URL) throws -> [String] {
+    let root = folder.resolvingSymlinksInPath().path
+    guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
+    var out: [String] = []
+    for case let url as URL in walker {
+      let path = url.resolvingSymlinksInPath().path
+      guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true, path.hasPrefix(root + "/") else { continue }
+      let relative = String(path.dropFirst(root.count + 1))
+      if relative.contains("__pycache__") || relative.hasSuffix(".pyc") || relative.hasSuffix(".DS_Store") { continue }
+      out.append(relative)
+    }
+    return out.sorted()
+  }
+
+  public static func digest(of folder: URL) throws -> String {
+    var hash = SHA256()
+    for file in try files(in: folder) {
+      hash.update(data: Data(file.utf8))
+      hash.update(data: try Data(contentsOf: folder.appendingPathComponent(file)))
+    }
+    return hash.finalize().map { String(format: "%02x", $0) }.joined()
+  }
+}

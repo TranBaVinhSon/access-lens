@@ -1,0 +1,287 @@
+import AccessLensCore
+import AppKit
+import Observation
+import SwiftUI
+
+public enum ReportSheet: Identifiable, Equatable {
+  case service(NodeID)
+  case removeConnection(EdgeID)
+  case removeAccess(FindingID)
+  case fix(FindingID)
+  case closeAccount(NodeID)
+  case privacy
+
+  public var id: String {
+    switch self {
+    case .service(let id): "service:\(id.raw)"
+    case .removeConnection(let id): "edge:\(id.raw)"
+    case .removeAccess(let id): "access:\(id.raw)"
+    case .fix(let id): "fix:\(id.raw)"
+    case .closeAccount(let id): "close:\(id.raw)"
+    case .privacy: "privacy"
+    }
+  }
+}
+
+public enum ServicesSection: String, CaseIterable, Sendable {
+  case list, connections, signIn
+}
+
+public enum Route: Equatable, Sendable {
+  case launching, welcome, agents, consent, scanning, report
+}
+
+@MainActor
+@Observable
+public final class AppModel {
+  public private(set) var environment: AppEnvironment
+  public private(set) var toolchain: Toolchain?
+  private let defaults: UserDefaults?
+  /// Snapshots and tests draw the app without opening a browser or touching the clipboard.
+  public var actsOutside = true
+
+  public var lang: Lang { didSet { defaults?.set(lang.rawValue, forKey: "language") } }
+  public var l: L { L(lang) }
+
+  public var route: Route = .launching
+  public private(set) var report: Report?
+  public private(set) var isSample = false
+  public private(set) var scanRecord: ScanRecord?
+
+  public var tab: ReportTab = .overview
+  public var sheet: ReportSheet?
+  public var whatIfTarget: NodeID?
+  public var servicesSection: ServicesSection = .list
+  public var servicesFilter: Verdict?
+  public var highlightedFix: FindingID?
+
+  public var chosenAgent: AgentKind? { didSet { defaults?.set(chosenAgent?.rawValue, forKey: "agent") } }
+  public var selection: ScanSelection = .full
+  public private(set) var phase: ScanPhase?
+  public private(set) var progress: ScanProgress?
+  public private(set) var scanStarted: Date?
+  /// How the scan on screen ended. Nil while it runs.
+  public private(set) var scanResult: ScanRecord?
+  private var scanTask: Task<Void, Never>?
+
+  public private(set) var busyFix: FindingID?
+  public var notice: String?
+
+  public init(environment: AppEnvironment = .live(), defaults: UserDefaults? = .standard) {
+    self.environment = environment
+    self.defaults = defaults
+    lang = defaults?.string(forKey: "language").flatMap(Lang.init(rawValue:)) ?? Lang.preferred()
+    chosenAgent = defaults?.string(forKey: "agent").flatMap(AgentKind.init(rawValue:))
+    if let folder = defaults?.string(forKey: "inventory"), !environment.isTestHome,
+      FileManager.default.fileExists(atPath: folder)
+    {
+      self.environment.inventory = URL(fileURLWithPath: folder, isDirectory: true)
+    }
+  }
+
+  public func start() async {
+    if loadInventory() { route = .report } else { route = .welcome }
+    await findTools()
+  }
+
+  public func findTools() async {
+    let found = await Toolchain.discover(environment)
+    toolchain = found
+    if chosenAgent.flatMap(found.agent) == nil { chosenAgent = found.agents.first?.kind }
+  }
+
+  public var hasInventory: Bool { FileManager.default.fileExists(atPath: environment.map.path) }
+
+  @discardableResult
+  public func loadInventory() -> Bool {
+    guard let data = try? Data(contentsOf: environment.map), let map = try? MapParser.parse(data) else { return false }
+    report = Report(map)
+    isSample = false
+    scanRecord = ScanRecord.load(from: environment.scanRecord)
+    return true
+  }
+
+  public func openSample() {
+    guard let url = environment.sampleMap, let data = try? Data(contentsOf: url), let map = try? MapParser.parse(data) else { return }
+    show(map, sample: true)
+  }
+
+  public func show(_ map: AccessMap, sample: Bool, record: ScanRecord? = nil) {
+    report = Report(map)
+    isSample = sample
+    scanRecord = record
+    tab = .overview
+    route = .report
+  }
+
+  public func openReport() {
+    if loadInventory() { route = .report }
+  }
+
+  public func show(_ tab: ReportTab) {
+    sheet = nil
+    self.tab = tab
+  }
+
+  public func showFix(_ id: FindingID) {
+    highlightedFix = id
+    show(.todo)
+  }
+
+  public func showWhatIf(_ id: NodeID?) {
+    if let id { whatIfTarget = id }
+    show(.whatIf)
+  }
+
+  public func showServices(_ section: ServicesSection, filter: Verdict? = nil) {
+    servicesSection = section
+    servicesFilter = filter
+    show(.services)
+  }
+
+  public func open(_ url: URL) {
+    guard url.scheme == "https", actsOutside else { return }
+    NSWorkspace.shared.open(url)
+  }
+
+  public func copy(_ text: String) {
+    guard actsOutside else { return }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+  }
+
+  public var agent: AgentInstall? { chosenAgent.flatMap { toolchain?.agent($0) } }
+  public var canScan: Bool { agent != nil && toolchain?.python != nil && !selection.isEmpty }
+  public var isScanning: Bool { scanTask != nil }
+
+  public func setUpScan() {
+    scanResult = nil
+    route = agent == nil || toolchain?.python == nil ? .agents : .consent
+  }
+
+  public func useFreshInventory(_ fresh: Bool) {
+    let base = environment.home.appendingPathComponent(".access-lens", isDirectory: true)
+    if fresh {
+      let stamp = Date().formatted(.iso8601.year().month().day())
+      environment.inventory = base.appendingPathComponent("audit-\(stamp)", isDirectory: true)
+    } else {
+      environment.inventory = base
+    }
+    defaults?.set(environment.inventory.path, forKey: "inventory")
+  }
+
+  public func beginScan() {
+    guard let agent, let toolchain, scanTask == nil else { return }
+    let request = ScanRequest(agent: agent, plan: ScanPlan(selection), language: lang)
+    let engine = ScanEngine(environment: environment, toolchain: toolchain)
+    phase = .preparing
+    progress = ScanProgress(plan: request.plan)
+    scanResult = nil
+    scanStarted = Date()
+    route = .scanning
+    scanTask = Task { [weak self] in
+      let record = await engine.run(request) { update in
+        Task { @MainActor in self?.take(update) }
+      }
+      self?.finishScan(record)
+    }
+  }
+
+  private func take(_ update: ScanUpdate) {
+    guard scanTask != nil else { return }
+    switch update {
+    case .phase(let phase): self.phase = phase
+    case .progress(let progress): self.progress = progress
+    }
+  }
+
+  private func finishScan(_ record: ScanRecord) {
+    scanTask = nil
+    phase = nil
+    scanResult = record
+    if record.outcome == .complete || record.outcome == .partial { loadInventory() }
+  }
+
+  public func cancelScan() { scanTask?.cancel() }
+
+  public func leaveScan() {
+    scanResult = nil
+    progress = nil
+    if report != nil && !isSample || loadInventory() {
+      tab = .overview
+      route = .report
+    } else {
+      route = .consent
+    }
+  }
+
+  private var fixes: FixService? {
+    guard !isSample, let toolchain else { return nil }
+    return FixService(skill: SkillRunner(environment: environment, toolchain: toolchain))
+  }
+
+  public func isDone(_ finding: Finding) -> Bool { report?.isDone(finding) ?? false }
+
+  /// Ticks a fix as done or not. On a real inventory this is recorded by `fix.py` and the map is rebuilt.
+  public func setDone(_ finding: Finding, _ done: Bool) async {
+    if fixes == nil {
+      if done { report?.ticked.insert(finding.id) } else { report?.ticked.remove(finding.id) }
+      return
+    }
+    busyFix = finding.id
+    defer { busyFix = nil }
+    await record(id: finding.id.raw, done: done)
+  }
+
+  /// Records that the person removed one connection on the provider's page, or takes that record back.
+  /// Returns whether it was recorded. The sample report records nothing.
+  @discardableResult
+  public func setRemoved(_ edge: EdgeID, _ removed: Bool) async -> Bool {
+    guard fixes != nil else {
+      notice = l.sampleNote
+      return false
+    }
+    return await record(id: edge.raw, done: removed)
+  }
+
+  @discardableResult
+  private func record(id: String, done: Bool) async -> Bool {
+    guard let fixes else { return false }
+    let result = done ? await fixes.markDone(id) : await fixes.undo(id)
+    loadInventory()
+    if case .failure(let failure) = result {
+      notice = failure.message
+      return false
+    }
+    return true
+  }
+
+  /// What `fix.py` would do for this fix. Changes nothing.
+  public func plan(for finding: Finding) async -> Result<String, FixFailure> {
+    guard let fixes else { return .failure(FixFailure(message: l.sampleNote)) }
+    return await fixes.plan(finding.id.raw)
+  }
+
+  /// Runs the fix. Screens call this only from a button the person pressed after reading the plan.
+  public func run(_ finding: Finding) async -> Result<String, FixFailure> {
+    guard let fixes else { return .failure(FixFailure(message: l.sampleNote)) }
+    busyFix = finding.id
+    defer { busyFix = nil }
+    let result = await fixes.run(finding.id.raw)
+    loadInventory()
+    return result
+  }
+
+  public var canRunFixes: Bool { !isSample && toolchain?.python != nil }
+
+  func previewState(tools: Toolchain, phase: ScanPhase?, progress: ScanProgress?, result: ScanRecord?) {
+    toolchain = tools
+    self.phase = phase
+    self.progress = progress
+    scanResult = result
+    scanStarted = Date(timeIntervalSinceNow: -47)
+  }
+
+  /// Where the skill's instructions are, for a request the person copies to their agent.
+  public var skillFolder: String { environment.skill.path }
+}

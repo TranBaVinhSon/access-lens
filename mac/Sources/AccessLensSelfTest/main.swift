@@ -1,0 +1,169 @@
+import AccessLensCore
+import Foundation
+
+let checks = Checks()
+let environment = AppEnvironment.live()
+let languages: [Lang] = [.en, .ja]
+
+guard let sample = environment.sampleMap, let skill = environment.bundledSkill,
+  let data = try? Data(contentsOf: sample), let json = String(data: data, encoding: .utf8)
+else {
+  print("The sample map or the skill folder was not found. Run from the repository.")
+  exit(2)
+}
+
+if let flag = CommandLine.arguments.firstIndex(of: "--agent"), CommandLine.arguments.count > flag + 1 {
+  let keep = CommandLine.arguments.firstIndex(of: "--keep").flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil }
+  await runAgentTrial(CommandLine.arguments[flag + 1], keep: keep, environment)
+}
+
+checks.section("Map")
+let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+func rows(_ key: String) -> [[String: Any]] { raw[key] as? [[String: Any]] ?? [] }
+guard let map = try? MapParser.parse(data) else {
+  print("  FAIL  the sample map parses")
+  exit(1)
+}
+let report = Report(map)
+checks.equal("no node is dropped", map.nodes.count, rows("nodes").count)
+checks.equal("no edge is dropped", map.edges.count, rows("edges").count)
+checks.equal("no ranking is dropped", map.ranking.count, rows("ranking").count)
+checks.equal("no finding is dropped", map.findings.count, rows("findings").count)
+checks.equal("no coverage row is dropped", map.coverage.count, rows("coverage").count)
+checks.equal("no sign-in row is dropped", map.signIn.count, rows("signin").count)
+checks.equal("no check is dropped", map.checks.count, rows("checks").count)
+checks.equal("no gap is dropped", map.gaps.count, rows("gaps").count)
+checks.equal("no watched page is dropped", map.watch.count, rows("watch").count)
+checks.equal("no activity is dropped", map.activity.count, rows("activity").count)
+checks.equal("the service count matches the map's own", report.services.count, (raw["stats"] as? [String: Any])?["services"] as? Int ?? -1)
+checks.equal("every level is read", map.edges.map(\.level.key), rows("edges").map { $0["level"] as? String ?? "" })
+checks.equal("every edge kind is known", map.edges.filter { $0.kind == .other }.count, 0)
+checks.equal("every node type is known", map.nodes.filter { $0.type == .other }.count, 0)
+checks.equal(
+  "Japanese names are kept", map.nodes.filter { $0.name.ja != nil }.count,
+  rows("nodes").filter { ($0["ja"] as? [String: Any])?["name"] is String }.count)
+checks.equal(
+  "fix actions are read", map.findings.filter { $0.action != nil }.count, rows("findings").filter { $0["act"] is [String: Any] }.count)
+checks.equal(
+  "removal pages are read", map.edges.filter { $0.removal != nil }.count, rows("edges").filter { $0["rm"] is [String: Any] }.count)
+checks.check("a file that is not a map is refused", (try? MapParser.parse(Data("{\"nodes\": 3}".utf8))) == nil)
+checks.check("a file that is not JSON is refused", (try? MapParser.parse(Data("<html>".utf8))) == nil)
+checks.check("a map with nothing in it still opens", (try? MapParser.parse(Data("{\"nodes\": [], \"edges\": []}".utf8))) != nil)
+let holed = """
+  {"nodes": [], "edges": [{"id": "e0", "from": "a", "to": "b"}, {"id": "e1", "from": "b"}, {"id": "e2", "from": "c", "to": "d"}],
+   "ranking": [{"id": "a", "reach": [{"id": "d", "path": [0, 2]}, {"id": "c", "path": [0, 1]}, {"id": "z", "path": [0, 9]}]}]}
+  """
+let holedMap = try? MapParser.parse(Data(holed.utf8))
+let holedPaths = holedMap?.ranking.first?.reach.map { $0.path.map { holedMap?.edges[$0].id.raw ?? "" } } ?? []
+checks.equal("an unreadable connection does not shift the steps of a way in", holedPaths.first ?? [], ["e0", "e2"])
+checks.equal("a way in with an unreadable step is left out whole", Array(holedPaths.dropFirst()), [[], []])
+
+checks.section("Same answers as the HTML report")
+if let script = ReportScript(report: skill.appendingPathComponent("assets/report.html"), mapJSON: json) {
+  for lang in languages {
+    let l = L(lang)
+    let mismatched = (sharedWords + screenWords).filter { script.word($0.key, $0.arguments, lang) != $0.swift(l) }
+    checks.check(
+      "\(sharedWords.count + screenWords.count) sentences read the same (\(lang.rawValue))", mismatched.isEmpty,
+      mismatched.prefix(5).map { "\($0.key): \($0.swift(l)) / \(script.word($0.key, $0.arguments, lang) ?? "nil")" }.joined(separator: "\n        "))
+
+    func line(_ it: Connection) -> [String] {
+      [it.key, it.kind.rawValue, it.level.key, String(it.edges.count), report.subtitle(it, l), report.levelText(it, l),
+        report.means(it, l).joined(separator: "|"), it.tone?.rawValue ?? "signin"]
+    }
+    let mine = report.services.map { node -> [String: Any] in
+      let c = report.connections(of: node.id)
+      return ["id": node.id.raw, "name": report.name(node, l), "inn": c.inbound.map(line), "out": c.outbound.map(line)]
+    }
+    let item = "it=>[it.key,it.kind,it.level,String(it.edges.length),isub(it),ilevel(it),imeans(it).join(\"|\"),wcls(it)]"
+    let theirs = script.value("SVC.map(n=>({id:n.id,name:nm(n),inn:conn(n.id).inn.map(\(item)),out:conn(n.id).out.map(\(item))}))", lang)
+    checks.check(
+      "every service has the same connections (\(lang.rawValue))",
+      (mine as NSArray).isEqual(theirs), script.problem ?? "the lists differ")
+
+    let keys = map.nodes.filter { $0.type == .key }
+    checks.equal(
+      "every key names the same file (\(lang.rawValue))", keys.map { report.keyFile($0, l) },
+      script.value("D.nodes.filter(n=>n.type===\"key\").map(kfile)", lang) as? [String] ?? [])
+
+    let dates = map.nodes.compactMap(\.last) + [map.generated]
+    let said = script.value("\(dates.debugDescription).map(rel)", lang) as? [String] ?? []
+    checks.equal("dates are worded the same (\(lang.rawValue))", dates.map { report.clock.relative($0, l) }, said)
+    overviewChecks(checks, script, report, lang)
+    fixesChecks(checks, script, report, lang)
+    servicesChecks(checks, script, report, lang)
+    whatIfChecks(checks, script, report, lang)
+  }
+  let hues = Avatar.hues.map { String(Int($0)) }.joined(separator: ",")
+  let letters = script.value(
+    "D.nodes.map(n=>{let x=0;for(const ch of n.name)x=(x*31+ch.codePointAt(0))>>>0;return ((n.name.match(/[\\p{L}\\p{N}]/u)||[\"?\"])[0]).toUpperCase()+[\(hues)][x%10]})",
+    .en) as? [String] ?? []
+  let avatars = map.nodes.map { node -> String in
+    var plain = node
+    plain.type = .service
+    if case .letter(let letter, let hue) = Avatar(plain, icons: [:]) { return letter + String(Int(hue)) }
+    return ""
+  }
+  checks.equal("every letter avatar has the same letter and color", avatars, letters)
+  checks.equal(
+    "a hack reaches the same services", map.ranking.map { report.hits($0).map { "\($0.id.raw):\($0.state.rawValue)" } },
+    (script.value("D.ranking.map(r=>hits(r).map(x=>x.id+\":\"+(state(x)===\"in\"?\"getsIn\":\"atRisk\")))", .en) as? [[String]]) ?? [])
+} else {
+  checks.check("the HTML report's script loads", false)
+}
+
+checks.section("Dates")
+let tokyo = TimeZone(identifier: "Asia/Tokyo")!, losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+let clock = ReportClock(generated: "2026-12-31T15:09:24Z", zone: losAngeles)
+checks.equal("a day is shown as written, west of Greenwich", clock.day("2026-12-29", L(.en)), "Dec 29, 2026")
+checks.equal("a day in Japanese", clock.day("2026-12-29", L(.ja)), "2026年12月29日")
+checks.equal("a short day", clock.short("2026-12-29", L(.en)), "Dec 29")
+checks.equal("a moment is shown in local time", ReportClock(generated: "", zone: tokyo).day("2026-12-31T15:09:24Z", L(.en)), "Jan 1, 2027")
+checks.equal("days ago", clock.daysAgo("2026-12-29"), 3)
+checks.equal("recent", clock.relative("2026-12-20", L(.en)), "12 days ago")
+checks.equal("months", clock.relative("2026-06-01", L(.ja)), "7か月前")
+checks.equal("long ago", clock.relative("2023-03-05", L(.en)), "Mar 2023")
+checks.equal("no date", clock.relative(nil, L(.en)), "No record")
+checks.equal("not a date", clock.day("soon", L(.en)), "")
+
+checks.section("What a scan runs")
+let full = ScanPlan(.full)
+checks.equal(
+  "a full audit runs the skill's sequence",
+  full.commands.map(\.line),
+  [
+    "python3 scripts/scan_local.py --all-projects --shell-history --agent-logs",
+    "python3 scripts/scan_history.py --logins",
+    "python3 scripts/collect_cli.py --deep --1password",
+    "python3 scripts/build_map.py --draft",
+    "python3 scripts/fetch_icons.py --offline",
+    "python3 scripts/check_breaches.py",
+    "python3 scripts/check_2fa.py",
+    "python3 scripts/check_close.py",
+    "python3 scripts/build_map.py",
+  ])
+checks.check("every planned script ships with the skill", full.commands.allSatisfy { FileManager.default.fileExists(atPath: skill.appendingPathComponent("scripts/\($0.script)").path) })
+checks.equal("mail search is always named as left out", ScanSelection.full.leftOut, [.mailSearch])
+var narrow = ScanSelection.full
+narrow.set(.computer, false)
+checks.check("turning a source off turns off its flags", !narrow.contains(.commandHistory) && !narrow.contains(.aiConversations))
+narrow.set(.accountProviders, false)
+checks.equal("1Password runs alone when the providers are off", ScanPlan(narrow).stages.first { $0.kind == .accounts }?.commands.map(\.line), ["python3 scripts/collect_cli.py --only 1password"])
+narrow.set(.githubDetails, true)
+checks.check("turning a flag on turns on its source", narrow.contains(.accountProviders))
+checks.equal("a flag cannot be chosen without its source", ScanSelection([.savedLogins, .publicLists]).approved, [.publicLists])
+checks.equal("with no lists or icons the map is built once", ScanPlan(ScanSelection([.computer])).commands.map(\.script), ["scan_local.py", "build_map.py"])
+checks.check("only sources that go online ask for the network", !ScanSelection([.computer, .browserHistory, .siteIcons]).contactsNetwork && ScanSelection([.publicLists]).contactsNetwork)
+let prompt = ScanPrompt.text(for: full, summaryLanguage: .ja)
+checks.check("the prompt lists every command", full.commands.allSatisfy { prompt.contains($0.line) })
+checks.check("the prompt names the gap and the language", prompt.contains("- Mail search") && prompt.contains("in Japanese"))
+let claude = AgentKind.claudeCode.arguments(prompt: prompt, plan: full, skill: URL(fileURLWithPath: "/s"), output: URL(fileURLWithPath: "/o"), model: nil)
+checks.equal("Claude Code may run each planned command and nothing else", claude.filter { $0.hasPrefix("Bash(") }, Set(full.commands).count == 9 ? full.commands.map { "Bash(\($0.line))" } : [])
+checks.check("Claude Code gets no file tools", claude.contains("--tools") && claude[claude.firstIndex(of: "--tools")! + 1] == "Bash")
+let offline = AgentKind.codex.arguments(prompt: "p", plan: ScanPlan(ScanSelection([.computer])), skill: URL(fileURLWithPath: "/s"), output: URL(fileURLWithPath: "/o"), model: nil)
+checks.check("Codex stays offline for a local scan", !offline.contains { $0.contains("network_access") } && offline.contains("workspace-write"))
+
+runAgentChecks(checks)
+await runProcessChecks(checks)
+if CommandLine.arguments.contains("--scan") { await runScanChecks(checks, environment) }
+checks.finish()
