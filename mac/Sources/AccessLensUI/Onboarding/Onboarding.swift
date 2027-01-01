@@ -203,7 +203,8 @@ struct ConsentView: View {
     let l = model.l
     let provider = model.chosenAgent?.provider ?? "your AI provider"
     let available = ScanSource.allCases.filter(\.runsInApp).count
-    SetupPage(title: l.consentTitle, text: l.consentText(provider)) {
+    let text = [l.consentText(provider), model.chosenAgent.map(l.agentLimits)].compactMap { $0 }.joined(separator: "\n\n")
+    SetupPage(title: l.consentTitle, text: text) {
       HStack {
         Chip(model.selection.isFull ? l.fullAudit : l.sourcesChosen(model.selection.approved.count, available), tone: model.selection.isFull ? .accent : .neutral)
         Spacer()
@@ -224,7 +225,6 @@ struct ConsentView: View {
       }
       VStack(alignment: .leading, spacing: Space.s) {
         let path = model.scanInventoryLabel, fresh = model.freshInventory != nil
-        if let agent = model.chosenAgent { Note(l.agentLimits(agent)) }
         Note(model.hasInventory && !fresh ? l.inventoryAdds(path) : l.inventoryNew(path))
         if model.hasInventory || fresh {
           Toggle(l.startFresh, isOn: Binding(get: { model.freshInventory != nil }, set: { model.useFreshInventory($0) }))
